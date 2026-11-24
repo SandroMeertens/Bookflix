@@ -254,7 +254,7 @@ h2{font-family:var(--display); font-weight:400; font-size:1.9em; letter-spacing:
 .legenda{display:flex; flex-wrap:wrap; gap:.5em}
 .legenda .chip b{font-weight:800; font-variant-numeric:tabular-nums}
 
-input[type=text], input[type=number], input[type=date], input[type=time], select{
+input[type=text], input[type=url], input[type=number], input[type=date], input[type=time], select{
   font:inherit; font-weight:700; color:var(--fg); background:var(--field);
   border:1px solid var(--line); border-radius:8px; padding:.4em .6em; width:100%; min-width:0;
 }
@@ -846,6 +846,16 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
 @keyframes intro-door{0%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:scale(5)}}
 @keyframes intro-straal{0%{opacity:0; transform:translateX(-50%) scaleX(.3)} 30%{opacity:1} 100%{opacity:0; transform:translateX(calc(-50% + var(--x))) scaleX(1.4)}}
 @keyframes intro-flits{0%{opacity:0} 35%{opacity:.8} 100%{opacity:0}}
+/* Muziek tijdens de leestijd: klein en rustig in de hoek, helder zodra je het scherm aanraakt */
+.stil-muziek{position:absolute; z-index:3; right:4cqw; bottom:calc(5cqh + 2.6em); width:min(360px, 34cqw); border-radius:14px; overflow:hidden;
+  box-shadow:0 1em 2.5em -1em rgb(0 0 0 / .8); opacity:.42; transition:opacity .4s}
+.stil-muziek iframe{display:block; width:100%; border:0}
+.stil-muziek.yt iframe{aspect-ratio:16/9; height:auto; min-height:200px}
+.stil-muziek.sp iframe{height:80px}
+.stil.knoppen-aan .stil-muziek, .stil-muziek:hover{opacity:1}
+.muziek-info.fout{color:var(--accent)}
+.muziek-info.goed{color:var(--muted)}
+
 /* Smal en hoog (telefoon rechtop): logo kleiner, genomineerden groter */
 @media (max-aspect-ratio:3/4){
   .stil-logo{font-size:min(8.5cqh,13cqw)}
@@ -890,7 +900,7 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
   .intro-woord span, .intro-onder{opacity:1} .intro-stralen{display:none}
 }
 @media (pointer:coarse){
-  input[type=text], input[type=number], input[type=date], .acties input{font-size:max(1em,16px)}
+  input[type=text], input[type=url], input[type=number], input[type=date], .acties input{font-size:max(1em,16px)}
   .knop{min-height:40px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -1558,6 +1568,9 @@ body:not(.lid) .alleen-lid{display:none!important}
       <div class="instel-rij"><label for="leesTot2">Tot</label><input type="time" id="leesTot2" step="300"></div>
       <div class="instel-rij"><label for="leesBeeld">Beeld op het digibord</label>
         <select id="leesBeeld"><option value="wissel">Om en om</option><option value="vuur">Kampvuur</option><option value="lamp">Leeslamp</option></select></div>
+      <div class="instel-rij"><label for="leesMuziek">Muziek tijdens de leestijd</label>
+        <input type="url" id="leesMuziek" placeholder="Plak een Spotify- of YouTube-link" autocomplete="off" spellcheck="false" inputmode="url"></div>
+      <p class="uitleg muziek-info" id="leesMuziekInfo">Een afspeellijst, album, nummer of video. De muziek speelt alleen op het digibord, niet op de iPads.</p>
       <div class="instel-rij"><label for="leesKids">Aantal leerlingen</label><input type="number" id="leesKids" min="0" max="40" step="1" inputmode="numeric"></div>
       <p class="uitleg">Om de begintijd start de leestijd op het digibord vanzelf (als Bookflix daar openstaat) en kiezen de kinderen op hun iPad een leesplek. Met het aantal leerlingen telt Bookflix de leesminuten van de klas.</p>
       <div class="opnieuw"><button class="knop" id="leesSkip" type="button">Vandaag geen leestijd</button></div>
@@ -1660,6 +1673,7 @@ body:not(.lid) .alleen-lid{display:none!important}
       <p class="stil-afl" id="stilAfl"></p>
       <div class="stil-knoppen">
         <button class="knop" id="stilBeeld" type="button">Ander beeld</button>
+        <button class="knop" id="stilMuziekKnop" type="button" hidden>Muziek uit</button>
         <button class="knop" id="stilPauze" type="button">Pauze</button>
         <button class="knop" id="stilMeer" type="button">+5 min</button>
         <button class="knop" id="stilStop" type="button">Stoppen</button>
@@ -1672,6 +1686,7 @@ body:not(.lid) .alleen-lid{display:none!important}
     </div>
     <div class="stil-onder"><div class="stil-balk"><span id="stilBalk"></span><i id="stilStip"></i></div><em id="stilEind"></em></div>
   </div>
+  <div class="stil-muziek" id="stilMuziek" hidden></div>
   <div class="stil-klaar" id="stilKlaar" hidden>
     <p class="stil-groot">TIJD!</p>
     <p class="stil-klaar-tekst">Leg een bladwijzer in je boek.</p>
@@ -1791,6 +1806,30 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
 
   function heel(v) { return typeof v === "number" && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
   function tekst(v, max) { return typeof v === "string" ? v.slice(0, max) : ""; }
+  /* Spotify- of YouTube-link omzetten naar een speler die we in de pagina kunnen zetten */
+  function muziekEmbed(url) {
+    url = String(url || "").trim(); if (!url) return null;
+    var u; try { u = new URL(url); } catch (e) { return null; }
+    var host = u.hostname.replace(/^www\.|^m\./, ""), pad = u.pathname, m;
+    if (host === "open.spotify.com") {
+      m = pad.match(/^\/(?:intl-[a-z-]+\/)?(playlist|album|track|episode|show|artist)\/([A-Za-z0-9]{10,40})/);
+      if (!m) return null;
+      return { soort: "sp", naam: { playlist: "Spotify-afspeellijst", album: "Spotify-album", track: "Spotify-nummer", episode: "Spotify-aflevering", show: "Spotify-podcast", artist: "Spotify-artiest" }[m[1]],
+        src: "https://open.spotify.com/embed/" + m[1] + "/" + m[2] + "?utm_source=generator&theme=0" };
+    }
+    if (/^(youtube\.com|music\.youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) {
+      var id = "", lijst = u.searchParams.get("list") || "";
+      if (host === "youtu.be") id = pad.slice(1, 12);
+      else if (pad === "/watch") id = u.searchParams.get("v") || "";
+      else if ((m = pad.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/))) id = m[1];
+      id = /^[A-Za-z0-9_-]{11}$/.test(id) ? id : ""; lijst = /^[A-Za-z0-9_-]{10,64}$/.test(lijst) ? lijst : "";
+      if (!id && !lijst) return null;
+      var basis = "https://www.youtube-nocookie.com/embed/", opties = "autoplay=1&rel=0&playsinline=1&modestbranding=1&loop=1";
+      if (lijst) return { soort: "yt", naam: "YouTube-afspeellijst", src: basis + (id ? id + "?list=" + lijst + "&" : "videoseries?list=" + lijst + "&") + opties };
+      return { soort: "yt", naam: "YouTube-video", src: basis + id + "?playlist=" + id + "&" + opties };
+    }
+    return null;
+  }
   function norm(d) {
     d = d && typeof d === "object" ? d : {};
     var a = {}, log = {};
@@ -1870,7 +1909,8 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
         var l = d.leestijd && typeof d.leestijd === "object" ? d.leestijd : {}, uur = /^([01]\d|2[0-3]):[0-5]\d$/;
         return { aan: l.aan === true, van: uur.test(l.van) ? l.van : "10:00", tot: uur.test(l.tot) ? l.tot : "10:15",
           beeld: l.beeld === "vuur" || l.beeld === "lamp" ? l.beeld : "wissel", kinderen: Math.min(40, heel(l.kinderen)),
-          overslaan: typeof l.overslaan === "string" && DAG.test(l.overslaan) ? l.overslaan : "" };
+          overslaan: typeof l.overslaan === "string" && DAG.test(l.overslaan) ? l.overslaan : "",
+          muziek: typeof l.muziek === "string" && muziekEmbed(l.muziek) ? l.muziek.trim().slice(0, 300) : "" };
       })(),
       leesNu: d.leesNu && typeof d.leesNu === "object" && heel(d.leesNu.start) && heel(d.leesNu.tot) ? { start: heel(d.leesNu.start), tot: heel(d.leesNu.tot) } : null,
       lezen: (function () {
@@ -3280,6 +3320,8 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     zet($("leesVan"), state.leestijd.van); zet($("leesTot2"), state.leestijd.tot);
     if (document.activeElement !== $("leesBeeld")) $("leesBeeld").value = state.leestijd.beeld;
     zet($("leesKids"), state.leestijd.kinderen ? String(state.leestijd.kinderen) : "");
+    zet($("leesMuziek"), state.leestijd.muziek);
+    muziekInfo(state.leestijd.muziek);
     var vandaagGeen = state.leestijd.overslaan === dagSleutel(new Date());
     $("leesSkip").textContent = vandaagGeen ? "Toch leestijd vandaag" : "Vandaag geen leestijd";
     zet($("einde"), state.einde);
@@ -4487,6 +4529,19 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     });
   });
   $("leesBeeld").addEventListener("change", function () { var v = this.value; wijzig(function (s) { s.leestijd.beeld = v; }, false); });
+  function muziekInfo(url) {
+    var e = muziekEmbed(url), p = $("leesMuziekInfo");
+    p.classList.toggle("fout", !!url && !e); p.classList.toggle("goed", !!e);
+    p.textContent = !url ? "Een afspeellijst, album, nummer of video. De muziek speelt alleen op het digibord, niet op de iPads."
+      : !e ? "Deze link herken ik niet. Plak een link van open.spotify.com of youtube.com."
+      : e.naam + " ingesteld. Speelt tijdens de leestijd op het digibord." + (e.soort === "sp" ? " Tip: log op het digibord in bij Spotify, anders hoor je alleen 30 seconden per nummer." : "");
+  }
+  $("leesMuziek").addEventListener("input", function () { muziekInfo(this.value.trim()); });
+  $("leesMuziek").addEventListener("change", function () {
+    var v = this.value.trim();
+    if (v && !muziekEmbed(v)) { muziekInfo(v); return; }
+    wijzig(function (s) { s.leestijd.muziek = v.slice(0, 300); }, false);
+  });
   $("leesKids").addEventListener("change", function () { var v = Math.min(40, heel(+this.value)); wijzig(function (s) { s.leestijd.kinderen = v; }, false); });
   $("leesSkip").addEventListener("click", function () {
     var k = dagSleutel(new Date());
@@ -4605,7 +4660,30 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   function stilRest() { return !stil ? 0 : stil.pauze != null ? stil.pauze : stil.eind - Date.now(); }
   function stilFase(f) {
     $("stilKies").hidden = f !== "kies"; $("stilLoopt").hidden = f !== "loopt"; $("stilKlaar").hidden = f !== "klaar";
+    stilMuziek(f === "loopt");
   }
+  /* Muziek tijdens de leestijd (alleen op het digibord, niet op de iPads van de kinderen) */
+  var muziekUit = false, muziekTimer = 0;
+  function stilMuziek(aan) {
+    var doos = $("stilMuziek"), e = muziekEmbed(state.leestijd.muziek);
+    $("stilMuziekKnop").hidden = !e || !aan;
+    $("stilMuziekKnop").textContent = muziekUit ? "Muziek aan" : "Muziek uit";
+    clearTimeout(muziekTimer);
+    if (!e || !aan || muziekUit || $("stilScherm").hidden) { doos.hidden = true; doos.textContent = ""; doos.removeAttribute("data-src"); return; }
+    if (doos.getAttribute("data-src") === e.src && !doos.hidden) return;
+    /* Tijdens de intro nog even stil: de muziek begint als de intro klaar is */
+    var wacht = $("intro").classList.contains("speel") ? 1900 : 0;
+    muziekTimer = setTimeout(function () {
+      if (!stil || $("stilLoopt").hidden || muziekUit) return;
+      var f = document.createElement("iframe");
+      f.src = e.src; f.title = e.naam; f.loading = "eager";
+      f.allow = "autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture";
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      doos.textContent = ""; doos.className = "stil-muziek " + e.soort; doos.appendChild(f);
+      doos.setAttribute("data-src", e.src); doos.hidden = false;
+    }, wacht);
+  }
+  $("stilMuziekKnop").addEventListener("click", function () { muziekUit = !muziekUit; stilMuziek(!$("stilLoopt").hidden); });
   function stilScene(soort) {
     if (stilSceneSoort === soort && stilStopScene) return;
     if (stilStopScene) stilStopScene();
@@ -4640,6 +4718,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   }
   function stilSluit() {
     setTimeout(leesKnopTekst, 0);
+    muziekUit = false; $("stilScherm").hidden = true; stilMuziek(false);
     clearInterval(stilKlok); stilKlok = null;
     if (stilStopScene) stilStopScene(); stilStopScene = null; stilSceneSoort = "";
     $("stilScherm").hidden = true;
