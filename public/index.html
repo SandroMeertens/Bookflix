@@ -1983,9 +1983,15 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
       voorbij: dagSleutel(nu) > s.einde
     };
   }
+  /* Datum als tekst ("18 december"); onthouden, want opmaken via de browser is traag */
+  var eindTekstVan = "", eindTekstUit = "";
   function eindTekst(s) {
-    try { return eindDatum(s).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }); }
-    catch (e) { return s.einde; }
+    if (s.einde === eindTekstVan) return eindTekstUit;
+    var uit;
+    try { uit = eindDatum(s).toLocaleDateString("nl-NL", { day: "numeric", month: "long" }); }
+    catch (e) { uit = s.einde; }
+    eindTekstVan = s.einde; eindTekstUit = uit;
+    return uit;
   }
   function sleutelVan(t) { return t.toLowerCase().replace(/\s+/g, " ").trim(); }
     var SVGNS = "http://www.w3.org/2000/svg";
@@ -3414,9 +3420,15 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     wachtrij.push(fn);
     state.log[dagSleutel(new Date())] = totaal(state);
     state.bijgewerkt = Date.now();
-    schrijfLokaal(state);
+    /* Bewaren op dit apparaat: een duim meteen, typen in een veld na een korte pauze */
+    clearTimeout(lokaalTimer);
+    if (erbij) schrijfLokaal(state); else lokaalTimer = setTimeout(function () { lokaalTimer = 0; schrijfLokaal(state); }, 300);
     if (erbij) nieuw = plek(state, erbij);
-    toon();
+    /* Typen in Instellen: het scorebord erachter pas bijwerken als het typen even stilstaat */
+    clearTimeout(toonTimer); toonTimer = 0;
+    if (!erbij && $("instellen").open && document.activeElement && document.activeElement.tagName === "INPUT")
+      toonTimer = setTimeout(function () { toonTimer = 0; toon(); }, 250);
+    else toon();
     if (erbij) {
       var t = $("teller"); t.classList.remove("tik"); void t.offsetWidth; t.classList.add("tik");
       var na = vrij(state);
@@ -3444,7 +3456,11 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
 
   /* Wordt de iPad weggelegd of de pagina gesloten: nog niet bewaarde wijzigingen meteen versturen */
   var snel = false;
-  function nuBewaren() { if (vuil && timer) { clearTimeout(timer); schrijf(); } }
+  var lokaalTimer = 0, toonTimer = 0;
+  function nuBewaren() {
+    if (lokaalTimer) { clearTimeout(lokaalTimer); lokaalTimer = 0; schrijfLokaal(state); }
+    if (vuil && timer) { clearTimeout(timer); schrijf(); }
+  }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") nuBewaren(); });
   window.addEventListener("pagehide", nuBewaren);
   async function stuurOpdrachten(ops) {
@@ -4209,8 +4225,15 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   function pasStempel() {
     return innerWidth + "x" + innerHeight + "|" + document.documentElement.className + "|" + document.body.className + "|" + $("bord").innerHTML;
   }
+  var pasUitstel = 0;
   function pasAan(forceer) {
     if (forceer === true) pasMoet = true;
+    /* Staat Instellen open (typen in een veld)? Dan niet bij elke letter opnieuw meten, maar pas als het
+       typen even stilstaat. Het scorebord eronder ziet er daarna precies hetzelfde uit. */
+    if (forceer !== "nu" && $("instellen").open) {
+      clearTimeout(pasUitstel); pasUitstel = setTimeout(function () { pasAan("nu"); }, 400);
+      return;
+    }
     if (pasWacht) return;
     pasWacht = true;
     requestAnimationFrame(function () {
