@@ -1866,6 +1866,8 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
       beloningen: [0, 1, 2, 3].map(function (i) { return Array.isArray(d.beloningen) ? tekst(d.beloningen[i], 60) : BELONINGEN[i][0]; }),
       /* Bonusronde na het doel: vier extra afleveringen (bij doel 100: 125, 150, 175 en 200) */
       bonus: Array.isArray(d.bonus) ? [0, 1, 2, 3].map(function (i) { return tekst(d.bonus[i], 60); }) : null,
+      /* Beloningen van de bonusrondes na de eerste (200-300, 300-400, ...). Leeg = nog niet ingevuld. */
+      rondes: Array.isArray(d.rondes) ? d.rondes.slice(0, 60).map(function (r) { return [0, 1, 2, 3].map(function (i) { return tekst(Array.isArray(r) ? r[i] : "", 60); }); }) : [],
       awards: a,
       vragen: (function () {
         /* Eigen vragen van de leerkracht per titel: drie zinnen */
@@ -1932,9 +1934,11 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     for (var b = 0; b <= tot; b++) [1, 2, 3, 4].forEach(function (i) { m.push(b * s.doel + Math.round(s.doel * i / 4)); });
     return m;
   }
+  /* Ronde 1 (bijv. 100-200) heeft de bonusbeloningen; elke ronde daarna eigen beloningen */
+  function rondeBel(s, b) { return b === 1 ? s.bonus : (s.rondes[b - 2] || ["", "", "", ""]); }
   function alleBeloningen(s) {
     var r = s.beloningen.slice();
-    for (var b = 1; b <= laatsteBlok(s); b++) r = r.concat(s.bonus);
+    for (var b = 1; b <= laatsteBlok(s); b++) r = r.concat(rondeBel(s, b));
     return r;
   }
   function eindDoel(s) { return s.bonus ? (laatsteBlok(s) + 1) * s.doel : s.doel; }
@@ -2852,12 +2856,21 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     });
   }
 
-  var beloningEls = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) {
+  var beloningEls = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) {
     var rij = el("div", "instel-rij"), lab = el("label"), inp = el("input");
     inp.type = "text"; inp.id = "beloning-" + i; inp.maxLength = 60; inp.placeholder = "Wat speelt de klas vrij?"; inp.autocomplete = "off";
     lab.htmlFor = inp.id;
     inp.addEventListener("input", function () {
-      wijzig(function (s) { if (i < 4) s.beloningen[i] = inp.value; else if (s.bonus) s.bonus[i - 4] = inp.value; }, false);
+      wijzig(function (s) {
+        if (i < 4) s.beloningen[i] = inp.value;
+        else if (i < 8) { if (s.bonus) s.bonus[i - 4] = inp.value; }
+        else {
+          /* Velden 9-12: de bonusronde waar de klas nu in zit (200-300 of later) */
+          var b = laatsteBlok(s); if (b < 2) return;
+          while (s.rondes.length < b - 1) s.rondes.push(["", "", "", ""]);
+          s.rondes[b - 2][i - 8] = inp.value;
+        }
+      }, false);
     });
     rij.appendChild(lab); rij.appendChild(inp);
     $("beloningVelden").appendChild(rij);
@@ -3325,14 +3338,15 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     $("leesSkip").textContent = vandaagGeen ? "Toch leestijd vandaag" : "Vandaag geen leestijd";
     zet($("einde"), state.einde);
     corrEls.forEach(function (c) { zet(c.inp, String(c.lees(state))); });
-    /* Velden 1-4: de eerste ronde. Velden 5-8: de bonusbeloningen, met de duimen van de bonusronde waar de klas nu in zit */
-    var alleM = alleMijlpalen(state), alleB = alleBeloningen(state), bonusStart = (laatsteBlok(state) - 1) * 4;
+    /* Velden 1-4: tot het doel. 5-8: de bonusronde tot twee keer het doel. 9-12: de bonusronde waar de klas
+       nu in zit, als dat een latere is (200-300, 300-400, ...) */
+    var alleM = alleMijlpalen(state), alleB = alleBeloningen(state), nuBlok = laatsteBlok(state);
     beloningEls.forEach(function (b, i) {
-      var j = i < 4 ? i : 4 + bonusStart + (i - 4);
-      b.rij.hidden = !state.bonus && i >= 4;
+      var j = i < 8 ? i : nuBlok * 4 + (i - 8);
+      b.rij.hidden = (!state.bonus && i >= 4) || (i >= 8 && nuBlok < 2);
       if (b.rij.hidden) return;
       b.lab.textContent = (i >= 4 ? "Bonus bij " : "Beloning bij ") + alleM[j];
-      zet(b.inp, alleB[j]);
+      zet(b.inp, alleB[j] || "");
     });
     $("bonusAan").textContent = state.bonus ? "Bonusronde weghalen" : "Bonusronde toevoegen (tot " + state.doel * 2 + ")";
     $("terug").disabled = stapel.length === 0;
@@ -4495,12 +4509,22 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
       s.beloningen[i] = kan[Math.floor(Math.random() * kan.length)];
       n++;
     });
-    var bs = (laatsteBlok(s) - 1) * 4;
     if (s.bonus) BELONINGEN.forEach(function (lijst, i) {
-      if (!ookVrij && t >= am[4 + bs + i]) return;
+      if (!ookVrij && t >= am[4 + i]) return;
       var kan = lijst.filter(function (x) { return x !== s.bonus[i] && x !== s.beloningen[i]; });
       if (kan.length) { s.bonus[i] = kan[Math.floor(Math.random() * kan.length)]; n++; }
     });
+    /* De bonusronde waar de klas nu in zit (200-300 of later): ook nieuwe voorstellen voor wat nog niet vrij is */
+    var nb = laatsteBlok(s);
+    if (s.bonus && nb >= 2) {
+      while (s.rondes.length < nb - 1) s.rondes.push(["", "", "", ""]);
+      var r = s.rondes[nb - 2];
+      BELONINGEN.forEach(function (lijst, i) {
+        if (!ookVrij && t >= am[nb * 4 + i]) return;
+        var kan = lijst.filter(function (x) { return x !== r[i] && x !== s.bonus[i] && x !== s.beloningen[i]; });
+        if (kan.length) { r[i] = kan[Math.floor(Math.random() * kan.length)]; n++; }
+      });
+    }
     return n;
   }
   function bonusErbij() { wijzig(function (s) { if (!s.bonus) s.bonus = bonusVoorstel(s); }, false); }
