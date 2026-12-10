@@ -1763,6 +1763,8 @@ body:not(.lid) .alleen-lid{display:none!important}
 <script>
 /* De opslag (opslag.js) vult deze belofte in zodra duidelijk is wie er inlogt */
 window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
+/* Snelheidsmeter: alleen met ?meet in het adres */
+if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createElement("script"); meetJs.src = "meet.js"; document.head.appendChild(meetJs); }
 </script>
 <script>
 (function () {
