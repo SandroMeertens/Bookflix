@@ -1460,11 +1460,11 @@ body:not(.lid) .alleen-lid{display:none!important}
       </ul>
     </section>
     <section>
-      <h3>5. De seizoensfinale en een nieuw seizoen</h3>
+      <h3>5. De seizoensfinale en verder lezen</h3>
       <ul>
         <li>Is het doel gehaald? Start de Seizoensfinale op het scorebord of via het tandwiel. Per rij komen de drie meest geduimde boeken in beeld. De klas stemt met de hand, jij tikt de winnaar aan en de Gouden Duim wordt onthuld.</li>
-        <li>Nog niet klaar met lezen? Zet de bonusronde aan voor vier extra afleveringen.</li>
-        <li>Start daarna bij Instellen → Seizoen een nieuw seizoen. Het oude seizoen blijft bewaard onder het tandwiel → Eerdere seizoenen.</li>
+        <li>Nog niet klaar met lezen? Zet de bonusronde aan. De teller gaat dan eindeloos door: is een ronde vol (net zo groot als je doel), dan begint vanzelf een nieuwe bonusronde met vier afleveringen.</li>
+        <li>De stand gaat nooit terug naar nul. Alle duimen en boeken blijven bewaard.</li>
       </ul>
     </section>
     <section>
@@ -1544,22 +1544,13 @@ body:not(.lid) .alleen-lid{display:none!important}
       <button class="knop" id="belNu" type="button">Andere beloningen kiezen</button>
       <button class="knop" id="bonusAan" type="button">Bonusronde toevoegen</button>
     </div>
-    <label class="vink" for="belWissel"><input type="checkbox" id="belWissel"> <span>Bij een nieuw seizoen vanzelf andere beloningen</span></label>
+    <label class="vink" for="belWissel" hidden><input type="checkbox" id="belWissel"> <span>Bij een nieuw seizoen vanzelf andere beloningen</span></label>
     <p class="uitleg" id="belMeld" role="status" hidden></p>
       <section class="instel alleen-juf" id="voorbeeldBlok">
         <h3>Voorbeeldklas</h3>
         <p class="uitleg">Bekijk hoe Bookflix eruitziet als het loopt, met voorbeeldboeken. Je eigen stand blijft bewaard.</p>
         <div class="opnieuw"><button class="knop" id="voorbeeldKnop" type="button">Voorbeeldboeken laten zien</button></div>
       </section>
-      <h3>Nieuw seizoen</h3>
-    <div class="opnieuw">
-      <button class="tekstknop" id="opnieuw" type="button">Nieuw seizoen starten</button>
-      <span id="opnieuwVraag" hidden>
-        <span id="opnieuwTekst">Dit seizoen gaat naar het archief en het nieuwe begint op nul.</span>
-        <button class="knop" id="opnieuwJa" type="button">Ja, begin opnieuw</button>
-        <button class="tekstknop" id="opnieuwNee" type="button">Annuleer</button>
-      </span>
-    </div>
     </div>
     <div class="paneel" id="pLees" role="tabpanel" hidden>
     <section class="instel alleen-juf" id="leesBlok">
@@ -1848,7 +1839,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
           boeken.push(e);
         }
       });
-      boeken = boeken.slice(-600);
+      boeken = boeken.slice(-3000);
     }
     /* Duimen per rij. Oude duimen zonder rij tellen als "Anders". */
     var genres = {}, som = 0;
@@ -1930,16 +1921,24 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     for (var i = 0; i < GENRES.length; i++) { n += s.genres[GENRES[i].id]; if (GENRES[i].id === g) return n - 1; }
     return n - 1;
   }
-  /* Afleveringen: vier tot het doel, en met een bonusronde nog vier erna. Het scorebord laat steeds
-     het blok van vier zien waar de klas nu in zit. */
+  /* Afleveringen: vier tot het doel. Met de bonusronde gaat de teller daarna eindeloos door:
+     elke keer dat een ronde vol is, begint vanzelf de volgende (200, 300, 400, ...), met dezelfde
+     bonusbeloningen (die de leerkracht altijd kan aanpassen). De stand gaat nooit terug naar nul.
+     Het scorebord laat steeds het blok van vier zien waar de klas nu in zit. */
+  function blokVan(s) { var t = totaal(s); return s.bonus && t >= s.doel ? Math.floor(t / s.doel) : 0; }
+  function laatsteBlok(s) { return s.bonus ? Math.max(1, blokVan(s)) : 0; }
   function alleMijlpalen(s) {
-    var m = [1, 2, 3, 4].map(function (i) { return Math.round(s.doel * i / 4); });
-    if (s.bonus) [1, 2, 3, 4].forEach(function (i) { m.push(s.doel + Math.round(s.doel * i / 4)); });
+    var m = [], tot = laatsteBlok(s);
+    for (var b = 0; b <= tot; b++) [1, 2, 3, 4].forEach(function (i) { m.push(b * s.doel + Math.round(s.doel * i / 4)); });
     return m;
   }
-  function alleBeloningen(s) { return s.bonus ? s.beloningen.concat(s.bonus) : s.beloningen; }
-  function eindDoel(s) { return s.bonus ? s.doel * 2 : s.doel; }
-  function blokVan(s) { return s.bonus && totaal(s) >= s.doel ? 1 : 0; }
+  function alleBeloningen(s) {
+    var r = s.beloningen.slice();
+    for (var b = 1; b <= laatsteBlok(s); b++) r = r.concat(s.bonus);
+    return r;
+  }
+  function eindDoel(s) { return s.bonus ? (laatsteBlok(s) + 1) * s.doel : s.doel; }
+  function rondeNaam(b) { return b >= 2 ? "Bonusronde " + b : "Bonusronde"; }
   function mijlpalen(s) { var b = blokVan(s); return alleMijlpalen(s).slice(b * 4, b * 4 + 4); }
   function blokBeloningen(s) { var b = blokVan(s); return alleBeloningen(s).slice(b * 4, b * 4 + 4); }
   function vrij(s) { var t = totaal(s); return alleMijlpalen(s).filter(function (m) { return t >= m; }).length; }
@@ -2655,7 +2654,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   var plankDoel = 0, rugEls = [];
   var wandRugEls = [], wandEls = [];
   function bouwPlanken() {
-    var ms = mijlpalen(state), begin = blokVan(state) ? state.doel : 0, stap = Math.min(14, 1600 / state.doel);
+    var ms = mijlpalen(state), begin = blokVan(state) * state.doel, stap = Math.min(14, 1600 / state.doel);
     rugEls = []; wandRugEls = []; wandEls = [];
     $("wand").textContent = "";
     aflEls.forEach(function (a, i) {
@@ -2674,7 +2673,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
         var r = el("span", "rug"), w = el("span", "rug");
         r._n = n; w._n = n;
         r.style.height = hoog; w.style.height = hoog;
-        w.style.animationDelay = Math.round(250 + (n - (blokVan(state) ? state.doel : 0)) * stap) + "ms";
+        w.style.animationDelay = Math.round(250 + (n - blokVan(state) * state.doel) * stap) + "ms";
         a.plank.appendChild(r); rugEls.push(r);
         ruggen.appendChild(w); wandRugEls.push(w);
       }
@@ -3211,9 +3210,8 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     var vanEl = $("van"); vanEl.textContent = "";
     vanEl.appendChild(el("span", "van-doel", "/ " + eindDoel(state))); vanEl.appendChild(el("span", "van-woord", "duimen"));
     var tp = tempo(state), wk = Math.max(0, tp.week);
-    $("eyebrow").textContent = "Seizoen " + state.seizoen + (blokVan(state) ? " · Bonusronde" : "") + " · tot " + eindTekst(state);
-    var slot = t >= eindDoel(state) ? (state.bonus ? "Bonusronde vol. Wat een leesklas!" : "Doel gehaald! Tijd voor de seizoensfinale.")
-      : tp.voorbij ? "Het seizoen is afgelopen. Bij Instellen start je een nieuw seizoen." : "";
+    $("eyebrow").textContent = "Seizoen " + state.seizoen + (blokVan(state) ? " · " + rondeNaam(blokVan(state)) : "") + (tp.voorbij ? "" : " · tot " + eindTekst(state));
+    var slot = t >= eindDoel(state) ? "Doel gehaald! Tijd voor de seizoensfinale." : "";
     $("opbouw").textContent = slot; $("opbouw").hidden = true;
     $("bonusKnop").hidden = !(t >= state.doel && !state.bonus && kanSchrijven && isJuf());
     $("finaleKnop").hidden = !(t >= state.doel && isJuf());
@@ -3231,8 +3229,9 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     bordKaart();
     vulLegenda($("legendaRegels"));
     var alle = alleMijlpalen(state);
-    $("regelBeloning").textContent = "Bij " + alle.slice(0, -1).join(", ") + " en " + alle[alle.length - 1] +
-      " duimen is er een plank vol. Dan speelt de klas een beloning vrij." + (state.bonus ? " Vanaf " + state.doel + " is het de bonusronde." : "");
+    $("regelBeloning").textContent = "Bij " + alle.slice(0, 3).join(", ") + " en " + alle[3] +
+      " duimen is er een plank vol. Dan speelt de klas een beloning vrij." +
+      (state.bonus ? " Daarna gaat de teller gewoon door: elke " + state.doel + " duimen begint een nieuwe bonusronde." : "");
 
     /* De plank ligt op rij gesorteerd, zodat je ziet wat de klas veel en weinig leest */
     if (plankDoel !== plankSleutel()) bouwPlanken();
@@ -3240,20 +3239,20 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     var blok = blokVan(state), bel = blokBeloningen(state), soortBonus = [];
     if (blok) {
       var volg = {}; GENRES.forEach(function (g, i) { volg[g.id] = i; });
-      soortBonus = state.boeken.slice(state.doel).map(function (b) { return b.g; })
+      soortBonus = state.boeken.slice(blok * state.doel).map(function (b) { return b.g; })
         .sort(function (x, y) { return (volg[x] || 0) - (volg[y] || 0); });
     }
     var soort = [];
     GENRES.forEach(function (g) { for (var i = 0; i < state.genres[g.id]; i++) soort.push(g.id); });
     [rugEls, wandRugEls].forEach(function (rij) {
       rij.forEach(function (r) {
-        var n = r._n, wil = n < t ? ((blok ? soortBonus[n - state.doel] : soort[n]) || "a") : "";
+        var n = r._n, wil = n < t ? ((blok ? soortBonus[n - blok * state.doel] : soort[n]) || "a") : "";
         if (r._g !== wil) { r.className = "rug" + (wil ? " vol g-" + wil : ""); r._g = wil; }
       });
     });
 
     /* Startpagina */
-    $("startEyebrow").textContent = "Seizoen " + state.seizoen + " · tot " + eindTekst(state);
+    $("startEyebrow").textContent = "Seizoen " + state.seizoen + (blokVan(state) ? " · " + rondeNaam(blokVan(state)) : "") + (tp.voorbij ? "" : " · tot " + eindTekst(state));
     $("startGetal").textContent = t;
     $("startVan").textContent = "van de " + eindDoel(state) + " duimen";
     var eerst = -1;
@@ -3326,12 +3325,14 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     $("leesSkip").textContent = vandaagGeen ? "Toch leestijd vandaag" : "Vandaag geen leestijd";
     zet($("einde"), state.einde);
     corrEls.forEach(function (c) { zet(c.inp, String(c.lees(state))); });
-    var alleM = alleMijlpalen(state), alleB = alleBeloningen(state);
+    /* Velden 1-4: de eerste ronde. Velden 5-8: de bonusbeloningen, met de duimen van de bonusronde waar de klas nu in zit */
+    var alleM = alleMijlpalen(state), alleB = alleBeloningen(state), bonusStart = (laatsteBlok(state) - 1) * 4;
     beloningEls.forEach(function (b, i) {
-      b.rij.hidden = i >= alleM.length;
-      if (i >= alleM.length) return;
-      b.lab.textContent = (i >= 4 ? "Bonus bij " : "Beloning bij ") + alleM[i];
-      zet(b.inp, alleB[i]);
+      var j = i < 4 ? i : 4 + bonusStart + (i - 4);
+      b.rij.hidden = !state.bonus && i >= 4;
+      if (b.rij.hidden) return;
+      b.lab.textContent = (i >= 4 ? "Bonus bij " : "Beloning bij ") + alleM[j];
+      zet(b.inp, alleB[j]);
     });
     $("bonusAan").textContent = state.bonus ? "Bonusronde weghalen" : "Bonusronde toevoegen (tot " + state.doel * 2 + ")";
     $("terug").disabled = stapel.length === 0;
@@ -3357,11 +3358,13 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   /* Wijzigen en bewaren */
   /* Feestmoment bij een volle plank */
   function vier(i) {
-    var ms = alleMijlpalen(state), bl = alleBeloningen(state), laatste = i === ms.length - 1;
-    $("feestKop").textContent = laatste ? (state.bonus ? "Bonusronde vol" : "Doel gehaald") : "Plank " + ms[i] + " is vol";
+    var ms = alleMijlpalen(state), bl = alleBeloningen(state), laatste = !state.bonus && i === ms.length - 1;
+    var rondeVol = state.bonus && i >= 7 && (i + 1) % 4 === 0, volgende = ms[i] + Math.round(state.doel / 4);
+    $("feestKop").textContent = laatste ? "Doel gehaald" : rondeVol ? rondeNaam((i + 1) / 4 - 1) + " vol" : "Plank " + ms[i] + " is vol";
     $("feestNaam").textContent = (bl[i] || "").trim() || "Kies samen een beloning";
     $("feestSub").textContent = laatste
       ? "De klas heeft alle " + eindDoel(state) + " duimen gespaard."
+      : rondeVol ? "Al " + duimen(ms[i]) + " gespaard. Op naar de " + volgende + " in " + rondeNaam((i + 1) / 4).toLowerCase() + "."
       : "Vrijgespeeld met " + duimen(totaal(state)) + ". Op naar de " + ms[i + 1] + (i === 3 ? " in de bonusronde." : ".");
     var doos = $("snippers"), soorten = ["s", "f", "l", "w", "t"];
     doos.textContent = "";
@@ -3490,7 +3493,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
       if (t) {
         var e = { t: t, d: dagSleutel(new Date()), g: g };
         if (sterren >= 1 && sterren <= 5) e.r = sterren;
-        s.boeken.push(e); s.boeken = s.boeken.slice(-600);
+        s.boeken.push(e); s.boeken = s.boeken.slice(-3000);
       }
     }, g);
     stapel.push({ k: "duim", t: t, g: g });
@@ -4450,7 +4453,6 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
   });
 
   /* Instellen */
-  function vraagDicht() { $("opnieuwVraag").hidden = true; $("opnieuw").hidden = false; }
   /* Instellen: vier onderdelen */
   function instelPaneel(id) {
     Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
@@ -4462,7 +4464,7 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     b.addEventListener("click", function () { instelPaneel(b.dataset.paneel); });
   });
   function instelOpen(paneel) {
-    vraagDicht(); $("belMeld").hidden = true;
+    $("belMeld").hidden = true;
     var p = paneel; if (!p) { try { p = localStorage.getItem("bookflix.instelpaneel"); } catch (e) {} }
     instelPaneel($(p || "") ? p : "pKlas");
     var d = $("instellen");
@@ -4483,11 +4485,6 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     var d = $("instellen");
     if (typeof d.close === "function") d.close(); else d.removeAttribute("open");
   });
-  $("opnieuw").addEventListener("click", function () {
-    $("opnieuwTekst").textContent = "Seizoen " + state.seizoen + " gaat naar Eerdere seizoenen (onder het tandwiel). Seizoen " + (state.seizoen + 1) + " begint op nul.";
-    $("opnieuwVraag").hidden = false; $("opnieuw").hidden = true;
-  });
-  $("opnieuwNee").addEventListener("click", vraagDicht);
   /* Beloningen wisselen: per plank een andere uit de lijst. Wat al is vrijgespeeld, blijft staan. */
   function kiesBeloningen(s, ookVrij) {
     var t = totaal(s), n = 0;
@@ -4498,8 +4495,9 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
       s.beloningen[i] = kan[Math.floor(Math.random() * kan.length)];
       n++;
     });
+    var bs = (laatsteBlok(s) - 1) * 4;
     if (s.bonus) BELONINGEN.forEach(function (lijst, i) {
-      if (!ookVrij && t >= am[i + 4]) return;
+      if (!ookVrij && t >= am[4 + bs + i]) return;
       var kan = lijst.filter(function (x) { return x !== s.bonus[i] && x !== s.beloningen[i]; });
       if (kan.length) { s.bonus[i] = kan[Math.floor(Math.random() * kan.length)]; n++; }
     });
@@ -4552,32 +4550,6 @@ window.bookflixOpslag = new Promise(function (r) { window.bookflixZet = r; });
     wijzig(function (s) { s.belWissel = aan; }, false);
   });
 
-  $("opnieuwJa").addEventListener("click", function () {
-    stapel = [];
-    wijzig(function (s) {
-      /* Eerst het seizoen bewaren, dan pas op nul */
-      var g = {};
-      GENRES.forEach(function (y) { g[y.id] = s.genres[y.id]; });
-      s.archief.push({
-        nr: s.seizoen, datum: dagSleutel(new Date()), totaal: totaal(s), doel: eindDoel(s), genres: g,
-        top: ranglijst(s).slice(0, 10).map(function (b) { return { t: b.t, n: b.n }; }),
-        awards: AWARDS.filter(function (a) { return s.awards[a.id].trim(); }).map(function (a) { return { k: a.t, t: s.awards[a.id].trim() }; }),
-        beloningen: s.beloningen.slice()
-      });
-      s.archief = s.archief.slice(-12);
-      s.seizoen++;
-      if (dagSleutel(new Date()) > s.einde) {
-        var eind = new Date(); eind.setDate(eind.getDate() + 63);
-        while (eind.getDay() !== 5) eind.setDate(eind.getDate() + 1);
-        s.einde = dagSleutel(eind);
-      }
-      GENRES.forEach(function (g) { s.genres[g.id] = 0; });
-      s.log = {}; s.boeken = []; s.lezen = {}; s.bonus = null;
-      if (s.belWissel) kiesBeloningen(s, true);
-      AWARDS.forEach(function (a) { s.awards[a.id] = ""; });
-    }, false);
-    vraagDicht();
-  });
 
   /* Volledig scherm en scherm wakker houden: beide zijn extra's die mogen ontbreken */
   var root = document.documentElement;
