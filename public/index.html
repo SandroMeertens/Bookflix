@@ -2405,7 +2405,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       "Annie M.G. Schmidt|l|Pluk van de Petteflet;Abeltje;Otje;Minoes;Floddertje;Jip en Janneke;Het fluitketeltje",
       "Roald Dahl|l|Sjakie en de chocoladefabriek;Sjakie en de grote glazen lift;De GVR;Matilda;De heksen;De fantastische meneer Vos;De Griezels;De reuzenperzik;De Giraf, de Pel en ik;Het wonderlijke verhaal van Hendrik Meier",
       "Jeff Kinney|l|Het leven van een Loser",
-      "Rachel Renée Russell|l|Dagboek van een muts",
+      "Rachel Renée Russell|l|Dagboek van een muts;Dagboek van een muts 1: Avonturen uit een niet-zo-perfect leven;Dagboek van een muts 2: Zoek 't lekker uit!;Dagboek van een muts 3: In de spotlights!;Dagboek van een muts 4: Zak er lekker door!;Dagboek van een muts 5: Nikki weet raad;Dagboek van een muts 6: Hopeloos verliefd;Dagboek van een muts 7: Drama voor de camera;Dagboek van een muts 8: Er was eens...;Dagboek van een muts 9: Houd de dief!;Dagboek van een muts 10: Puppy Love;Dagboek van een muts 11: BFF's voor even;Dagboek van een muts 12: Liefdeskriebels;Dagboek van een muts 13: Partystress!;Dagboek van een muts 14: Op tourNEE!;Dagboek van een muts 15: Droomreis Parijs?!;Dagboek van een muts 16: Zussenstrijd;Dagboek van een muts 8,5: Afblijven! Dit dagboek is van mij",
       "Liz Pichon|l|Tom Gates",
       "Andy Griffiths|l|De waanzinnige boomhut van 13 verdiepingen;De waanzinnige boomhut van 26 verdiepingen;De waanzinnige boomhut van 39 verdiepingen;De waanzinnige boomhut van 52 verdiepingen",
       "David Walliams|l|Gangsta Oma;De jongen in de jurk;Meneer Stank;Rattenburger;Miljonairsjongen;Het ijsmonster",
@@ -3577,8 +3577,72 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         ["Wat was het belangrijkste probleem in het boek, en hoe kwam dat?", "Welk moment veranderde het verhaal? Wat gebeurde er daarna?", "Hoe hangen het begin en het eind van het boek samen?"],
         ["Hoe veranderde de hoofdpersoon van begin tot eind? Waaraan merk je dat?", "Welke keuze van een personage vond je goed of fout? Leg uit waarom.", "Aan wie zou je dit boek aanraden, en waarom?"]]
   };
+  /* Vragen per boekenreeks: met de echte namen uit de reeks, zodat de vraag past bij wat het kind las.
+     Ze gaan over het deel dat het kind las, dus werken bij elk deel van de reeks. */
+  var REEKSVRAGEN = [
+    { zoek: "dagboek van een muts", v: [
+      ["Wat deed MacKenzie in dit deel om Nikki dwars te zitten? Hoe liep dat af?", "Hoe hielpen Chloe en Zoey Nikki in dit deel? Geef een voorbeeld.", "Welke tekening van Nikki uit dit deel vond je het grappigst? Wat stond erop?"],
+      ["Welk probleem had Nikki in dit deel, en hoe maakte ze het zelf erger?", "Wat gebeurde er tussen Nikki en Brandon in dit deel, en waarom?", "Welk plan bedacht Nikki, en werkte het? Leg uit waarom wel of niet."],
+      ["Nikki schrijft alles in haar dagboek. Waarom denk je dat ze dat doet?", "Wat zou jij tegen Nikki zeggen als je haar vriend of vriendin was? Waarom?", "Vond je dat Nikki zich eerlijk gedroeg in dit deel? Leg uit waarom wel of niet."]] },
+    { zoek: "leven van een loser", v: [
+      ["Welk plan bedacht Greg in dit deel, en hoe liep het af?", "Wat deed Rowley in dit deel, en hoe reageerde Greg daarop?", "Welke ruzie of grap met Rodrick of Manny kwam in dit deel voor?"],
+      ["Wat ging er mis voor Greg, en wiens schuld was dat volgens jou?", "Hoe kwam Greg in de problemen, en hoe kwam hij eruit?", "Welk moment uit dit deel laat zien hoe Greg en zijn familie met elkaar omgaan?"],
+      ["Is Greg een goede vriend voor Rowley? Leg uit met een voorbeeld uit dit deel.", "Wat zou jij anders hebben gedaan dan Greg? Waarom?", "Waarom vinden zoveel kinderen Greg grappig, ook al doet hij vaak dom?"]] },
+    { zoek: "dolfje weerwolfje", v: [
+      ["Wanneer veranderde Dolfje in een weerwolf in dit boek, en wat gebeurde er toen?", "Wat deed Timo om Dolfje te helpen? Geef een voorbeeld.", "Welk spannend moment uit dit boek zou je willen tekenen? Beschrijf het."],
+      ["Welk probleem had Dolfje in dit boek, en hoe werd het opgelost?", "Waarom moest Dolfje oppassen dat mensen zijn geheim niet ontdekten?", "Wie zat Dolfje dwars in dit boek, en waarom?"],
+      ["Hoe zou het zijn om net als Dolfje een geheim te hebben? Leg uit.", "Welke keuze van Dolfje of Timo vond je dapper? Waarom?", "Vind je dit een eng of een grappig boek? Leg uit waarom."]] },
+    { zoek: "tom gates", v: [
+      ["Wat gebeurde er met de band Dogzombies in dit deel?", "Wat deed Tom om zijn zus Delia te pesten, of zij hem?", "Welke tekening of krabbel van Tom uit dit deel vond je het leukst? Wat stond erop?"],
+      ["Hoe probeerde Tom onder zijn huiswerk of een straf uit te komen? Lukte dat?", "Wat ging er mis voor Tom in dit deel, en hoe kwam dat?", "Welke rol speelde Derek in dit deel?"],
+      ["Waarom gebruikt de schrijver zoveel tekeningen in dit boek? Wat voegen ze toe?", "Is Tom een goede leerling? Leg uit met een voorbeeld uit dit deel.", "Wat zou jij anders hebben gedaan dan Tom? Waarom?"]] },
+    { zoek: "waanzinnige boomhut", v: [
+      ["Welke nieuwe verdieping of uitvinding in de boomhut vond je het gekst? Beschrijf hem.", "Wat moesten Andy en Terry af hebben voor meneer Grootneus?", "Wat deed Jill in dit deel?"],
+      ["Wat ging er mis in de boomhut, en hoe losten Andy en Terry het op?", "Waarom hadden Andy en Terry steeds haast in dit deel?", "Welk avontuur hielp Andy en Terry uiteindelijk om hun boek af te krijgen?"],
+      ["Welke verdieping zou jij aan de boomhut toevoegen, en waarom?", "Waarom denk je dat de schrijver zichzelf in het verhaal heeft gezet?", "Aan wie zou je dit boek aanraden, en waarom?"]] },
+    { zoek: "dog man", v: [
+      ["Wat voor slechte streek haalde Petey uit in dit deel?", "Wat deed Kleine Petey in dit deel?", "Welk plaatje of welke actiescène vond je het leukst? Beschrijf het."],
+      ["Hoe werd de schurk in dit deel verslagen?", "Wat ging er mis door iets wat Dog Man deed omdat hij half hond is?", "Waarom veranderde Petey (een beetje) in dit deel?"],
+      ["Kan een slechterik goed worden? Leg uit met een voorbeeld uit dit deel.", "Waarom werkt dit verhaal goed als strip?", "Welk personage vond je het leukst, en waarom?"]] },
+    { zoek: "kapitein onderbroek", v: [
+      ["Hoe werd meneer Krup in dit deel weer Kapitein Onderbroek?", "Welke grap of streek haalden George en Harold uit?", "Wie was de slechterik in dit deel, en wat wilde die?"],
+      ["Wat ging er mis door een streek van George en Harold?", "Hoe werd de slechterik verslagen?", "Waarom moesten George en Harold steeds snel met hun vingers knippen of water gooien?"],
+      ["Vind je George en Harold goede vrienden? Leg uit waarom.", "Waarom staan er stripjes en flip-o-ramas in dit boek? Wat vond je ervan?", "Wat zou jij doen als jouw meester of juf ineens een superheld werd?"]] },
+    { zoek: "geronimo stilton", v: [
+      ["Waar ging Geronimo naartoe in dit avontuur?", "Wat deden Thea of Benjamin in dit avontuur?", "Welke gekke letters of plaatjes in de tekst vielen je op? Geef een voorbeeld."],
+      ["Waarom moest Geronimo op avontuur, terwijl hij liever thuis bleef?", "Welk probleem kwam Geronimo tegen, en hoe loste hij het op?", "Hoe hielp een vriend of familielid Geronimo in dit boek?"],
+      ["Geronimo is vaak bang, maar gaat toch. Wat vind je daarvan?", "Welk stuk van het avontuur zou jij willen meemaken, en waarom?", "Waarom denk je dat er zoveel kleuren en lettertypes in dit boek staan?"]] },
+    { zoek: "harry potter", v: [
+      ["Welke spreuk, toverdrank of magisch voorwerp was belangrijk in dit deel? Waarvoor?", "Wat deden Ron en Hermelien om Harry te helpen in dit deel?", "Welke les of welk moment op Zweinstein vond je het spannendst?"],
+      ["Wat was het grote raadsel van dit deel, en hoe kwam Harry erachter?", "Wie leek eerst de slechterik, maar was dat niet? Of andersom?", "Hoe liep het gevecht of de ontmoeting aan het eind af?"],
+      ["Welke keuze van Harry vond je dapper of dom? Leg uit waarom.", "Hoe veranderde Harry in dit deel? Waaraan merk je dat?", "Bij welke afdeling van Zweinstein zou jij horen, en waarom?"]] },
+    { zoek: "asterix", v: [
+      ["Waar gingen Asterix en Obelix naartoe in dit album?", "Wanneer gebruikte Asterix de toverdrank van Panoramix in dit verhaal?", "Wat deed Idefix in dit album?"],
+      ["Wat wilden de Romeinen in dit verhaal, en waarom lukte dat niet?", "Welk probleem moesten Asterix en Obelix oplossen?", "Hoe liep het feest aan het eind af, en wie mocht er niet bij zijn?"],
+      ["Welke grap met een naam of een woord vond je het leukst? Leg uit.", "Waarom mag Obelix geen toverdrank? Is dat eerlijk?", "Wat kun je in dit album leren over de tijd van de Romeinen?"]] },
+    { zoek: "suske en wiske", v: [
+      ["Waar reisden Suske en Wiske naartoe in dit album?", "Wat deed Lambik in dit verhaal? Was dat handig of juist niet?", "Welke uitvinding van professor Barabas kwam voor?"],
+      ["Wie was de tegenstander, en wat wilde die?", "Hoe hielp Jerom in dit verhaal?", "Hoe werd het probleem aan het eind opgelost?"],
+      ["Welk personage vond je het leukst, en waarom?", "Wat zou jij hebben gedaan in de plaats van Wiske?", "Hoe laat de tekenaar zien dat iemand boos, bang of blij is?"]] },
+    { zoek: "donald duck", v: [
+      ["Welk verhaal uit dit nummer vond je het leukst? Waar ging het over?", "Wat deden Kwik, Kwek en Kwak in dit nummer?", "Kwam oom Dagobert voor? Wat wilde hij?"],
+      ["Wat ging er mis voor Donald in een van de verhalen, en waarom?", "Hoe liep het verhaal af dat je het leukst vond?", "Wie was er slimmer in dat verhaal: Donald of de neefjes? Leg uit."],
+      ["Waarom heeft Donald zo vaak pech, denk je?", "Welk personage vond je het grappigst, en waarom?", "Wat zie je in de plaatjes dat niet in de tekst staat?"]] },
+    { zoek: "niek de groot", v: [
+      ["Wat ging er mis voor Niek op school in dit deel?", "Wat deden de vrienden van Niek in dit deel?", "Welke strip of welk plaatje vond je het grappigst? Wat gebeurde er?"],
+      ["Welk plan bedacht Niek, en werkte het?", "Waarom kwam Niek in de problemen?", "Hoe liep het af met Niek en zijn juf of meester?"],
+      ["Niek vindt zichzelf geweldig. Wat vind jij van hem? Leg uit.", "Wat zou jij anders hebben gedaan dan Niek?", "Hoe laat de tekenaar zien wat Niek voelt?"]] }
+  ];
+  function reeksVragen(titel) {
+    var t = normaal(titel), r = REEKSVRAGEN.filter(function (x) { return t.indexOf(x.zoek) >= 0; })[0];
+    if (!r) return null;
+    var k = sleutelVan(titel), h = 7;
+    for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return [r.v[0][h % r.v[0].length], r.v[1][(h >>> 4) % r.v[1].length], r.v[2][(h >>> 9) % r.v[2].length]];
+  }
   /* Standaardvragen: één vraag om te onthouden, één over verbanden, één om over na te denken */
   function standaardVragen(titel, g) {
+    var rv = reeksVragen(titel); if (rv) return rv;
     var v = VRAGEN[g] || VRAGEN.a, k = sleutelVan(titel), h = 11;
     for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
     return [v[0][h % v[0].length], v[1][(h >>> 4) % v[1].length], v[2][(h >>> 9) % v[2].length]];
@@ -3588,11 +3652,12 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   function vragenBron(titel) {
     var k = sleutelVan(titel);
     if (state.vragen[k]) return "eigen";
+    if (reeksVragen(titel)) return "reeks";
     if (state.aiVragen[k] || aiKlaar[k]) return "ai";
     return "standaard";
   }
   function vragenVoor(titel, g) {
-    var k = sleutelVan(titel), v = state.vragen[k] || state.aiVragen[k] || aiKlaar[k];
+    var k = sleutelVan(titel), v = state.vragen[k] || reeksVragen(titel) || state.aiVragen[k] || aiKlaar[k];
     return v && v.length === 3 ? v.slice() : standaardVragen(titel, g);
   }
 
@@ -3631,6 +3696,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       (info.tekst ? "Achterflaptekst: \u201c" + info.tekst + "\u201d\n" : "Er is geen achterflaptekst gevonden.\n") +
       "De vragen moeten controleren of een kind het boek echt gelezen heeft. Ze mogen dus niet te beantwoorden zijn met alleen de achterflap.\n" +
       niveaus + "\n" +
+      "Noem in elke vraag minstens één naam van een personage, plek of voorwerp uit dit boek, zodat de vraag echt bij dit boek hoort en niet bij elk willekeurig boek. " +
       "Ken je dit boek goed, stel dan inhoudelijke vragen over concrete gebeurtenissen en personages uit het midden en het einde van het verhaal, zodat je de vraag alleen kunt beantwoorden als je het hele boek gelezen hebt. " +
       "Regels: gebruik namen en gebeurtenissen alleen als je zeker weet dat ze in dit boek voorkomen (uit de achterflap of omdat je het boek goed kent). Verzin niets: weet je het niet zeker, stel dan een open vraag over de hoofdpersoon of het verhaal. Eenvoudig Nederlands, korte zinnen, hoogstens 140 tekens per vraag, elke vraag eindigt met een vraagteken.\n" +
       "Geef alleen JSON terug, precies zo: {\"vragen\": [\"...\", \"...\", \"...\"]}";
@@ -3672,7 +3738,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     var open = null;
     for (var i = state.boeken.length - 1; i >= 0; i--) {
       var b = state.boeken[i], k = sleutelVan(b.t);
-      if (!state.vragen[k] && !state.aiVragen[k] && !vragenMislukt[k]) { open = b; break; }
+      if (!state.vragen[k] && !state.aiVragen[k] && !vragenMislukt[k] && !reeksVragen(b.t)) { open = b; break; }
     }
     if (!open) return;
     vulVragenBezig = true;
@@ -4132,6 +4198,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     var bron = vragenBron(titel);
     $("vragenUitleg").textContent = "Deze drie vragen krijgen leerlingen bij \u201c" + titel + "\u201d. " +
       (bron === "eigen" ? "Dit zijn je eigen vragen." :
+       bron === "reeks" ? "Dit zijn vragen bij deze boekenreeks, met de namen uit de boeken. Ze passen bij elk deel; je kunt ze hier aanpassen." :
        bron === "ai" ? "Ze zijn automatisch bij dit boek gemaakt. Kijk even of ze kloppen; je kunt ze hier aanpassen." :
        AI && !aiUit ? "Dit zijn nog de standaardvragen; vragen bij dit boek worden zo gemaakt." : "Dit zijn de standaardvragen. Voor vragen bij dit boek moet AI Logic in Firebase aanstaan.");
     $("vragenStandaard").hidden = bron !== "eigen";
