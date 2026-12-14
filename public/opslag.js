@@ -291,13 +291,16 @@ async function begin() {
           try {
             const m = A.getGenerativeModel(ai, { model: MODELLEN[i], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } });
             const r = await m.generateContent(prompt);
-            if (i !== begin) { begin = i; bewaar("bookflix.model", MODELLEN[i]); }
+            if (i !== begin && !(laatste && /429|quota|resource.?exhausted|rate.?limit|too many/i.test(String(laatste.message || laatste.code)))) { begin = i; bewaar("bookflix.model", MODELLEN[i]); }
             return r.response.text();
           } catch (e) {
             laatste = e;
             const t = String((e && (e.message || e.code)) || "");
-            /* Alleen als dit model niet (meer) bestaat, het volgende proberen */
-            if (!/not.?found|404|is not supported|unsupported|deprecat|no longer available/i.test(t)) throw e;
+            /* Model bestaat niet (meer): voortaan het volgende gebruiken */
+            if (/not.?found|404|is not supported|unsupported|deprecat|no longer available/i.test(t)) continue;
+            /* Gratis tegoed van dit model op (429): voor deze vraag het volgende model proberen */
+            if (/429|quota|resource.?exhausted|rate.?limit|too many requests/i.test(t)) continue;
+            throw e;
           }
         }
         throw laatste || new Error("geen model");
