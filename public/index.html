@@ -1890,10 +1890,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         });
         return v;
       })(),
+      aiVersie: 2,
       aiVragen: (function () {
-        /* Automatisch gemaakte vragen per titel */
+        /* Automatisch gemaakte vragen per titel. Versie 1 verzon soms namen: die vragen worden één keer opnieuw gemaakt */
         var v = {};
-        if (d.aiVragen && typeof d.aiVragen === "object") Object.keys(d.aiVragen).slice(0, 600).forEach(function (x) {
+        if (d.aiVersie === 2 && d.aiVragen && typeof d.aiVragen === "object") Object.keys(d.aiVragen).slice(0, 600).forEach(function (x) {
           var q = d.aiVragen[x];
           if (Array.isArray(q) && q.length === 3 && q.every(function (y) { return typeof y === "string" && y.trim(); })) v[x.slice(0, 80)] = q.map(function (y) { return y.slice(0, 160); });
         });
@@ -3710,10 +3711,23 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       (info.tekst ? "Achterflaptekst: \u201c" + info.tekst + "\u201d\n" : "Er is geen achterflaptekst gevonden.\n") +
       "De vragen moeten controleren of een kind het boek echt gelezen heeft. Ze mogen dus niet te beantwoorden zijn met alleen de achterflap.\n" +
       niveaus + "\n" +
-      "Noem in elke vraag minstens één naam van een personage, plek of voorwerp uit dit boek, zodat de vraag echt bij dit boek hoort en niet bij elk willekeurig boek. " +
-      "Ken je dit boek goed, stel dan inhoudelijke vragen over concrete gebeurtenissen en personages uit het midden en het einde van het verhaal, zodat je de vraag alleen kunt beantwoorden als je het hele boek gelezen hebt. " +
-      "Regels: gebruik namen en gebeurtenissen alleen als je zeker weet dat ze in dit boek voorkomen (uit de achterflap of omdat je het boek goed kent). Verzin niets: weet je het niet zeker, stel dan een open vraag over de hoofdpersoon of het verhaal. Eenvoudig Nederlands, korte zinnen, hoogstens 140 tekens per vraag, elke vraag eindigt met een vraagteken.\n" +
+      "Belangrijk: verzin niets. Gebruik alleen namen van personages, plekken en voorwerpen die letterlijk in de achterflaptekst hierboven staan. " +
+      "Staat een naam niet in die tekst, gebruik hem dan niet, ook niet als je denkt dat je het boek kent. Een vraag met een verzonnen naam is erger dan een algemene vraag. " +
+      "Maak de vragen wel zo specifiek mogelijk voor dit boek, met de namen en gebeurtenissen uit de achterflap als startpunt (bijvoorbeeld: wat er daarna gebeurt, hoe het afloopt, waarom iemand iets doet). " +
+      "Eenvoudig Nederlands, korte zinnen, hoogstens 140 tekens per vraag, elke vraag eindigt met een vraagteken.\n" +
       "Geef alleen JSON terug, precies zo: {\"vragen\": [\"...\", \"...\", \"...\"]}";
+  }
+  /* Controle op verzonnen namen: elk woord met een hoofdletter (behalve het eerste) moet in de titel, auteur of achterflap staan */
+  var GEWONE_HOOFDLETTERS = { ik: 1, je: 1, jij: 1, hij: 1, zij: 1, ze: 1, wat: 1, waarom: 1, hoe: 1, wie: 1, welk: 1, welke: 1, waar: 1, wanneer: 1, vind: 1, leg: 1, de: 1, het: 1, een: 1 };
+  function verzonnenNaam(vraag, bron) {
+    var b = " " + normaal(bron) + " ", w = vraag.replace(/^[^A-Za-zÀ-ÿ]*/, "").split(/\s+/).slice(1);
+    for (var i = 0; i < w.length; i++) {
+      if (!/^['"\u2018\u201c(]?[A-ZÀ-Þ]/.test(w[i])) continue;
+      var n = normaal(w[i]).split(" ")[0];
+      if (!n || GEWONE_HOOFDLETTERS[n]) continue;
+      if (b.indexOf(" " + n + " ") < 0 && b.indexOf(" " + n.replace(/s$/, "") + " ") < 0) return true;
+    }
+    return false;
   }
   function leesVragen(tekst) {
     try {
@@ -3729,10 +3743,20 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (!k || !AI || aiUit) return Promise.resolve(null);
     if (state.aiVragen[k] || aiKlaar[k]) return Promise.resolve(state.aiVragen[k] || aiKlaar[k]);
     if (!aiZoek[k]) {
+      var bron = "";
       aiZoek[k] = boekInfo(titel).then(function (info) {
+        /* Te weinig over het boek gevonden? Dan geen AI: die gaat anders gokken. De standaardvragen blijven dan staan. */
+        if ((info.tekst || "").length < 120) return null;
+        bron = titel + " " + (info.auteur || "") + " " + info.tekst;
         return Promise.race([AI.vraag(vragenPrompt(titel, g, info)), new Promise(function (_, nee) { setTimeout(function () { nee(new Error("traag")); }, 60000); })]);
       }).then(function (antw) {
-        var v = leesVragen(antw);
+        var v = antw ? leesVragen(antw) : null;
+        if (v) {
+          /* Vraag met een naam die nergens in de bron staat: vervangen door de standaardvraag van hetzelfde niveau */
+          var st = standaardVragen(titel, g);
+          v = v.map(function (x, i) { return verzonnenNaam(x, bron) ? st[i] : x; });
+          if (v.every(function (x, i) { return x === st[i]; })) v = null;
+        }
         if (v) aiKlaar[k] = v;
         return v;
       }).catch(function (e) {
@@ -4235,7 +4259,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     wijzig(function (s) { delete s.aiVragen[b.k]; delete s.vragen[b.k]; }, false);
     maakVragen(b.t, b.g).then(function (v) {
       if (v) { wijzig(function (s) { s.aiVragen[b.k] = v; }, false); v.forEach(function (x, i) { $("vraag" + i).value = x; }); $("vragenUitleg").textContent = "Nieuwe vragen gemaakt. Kijk even of ze kloppen."; }
-      else $("vragenUitleg").textContent = "Vragen maken lukte nu niet. De standaardvragen blijven staan.";
+      else $("vragenUitleg").textContent = "Over dit boek is te weinig te vinden om zeker te weten dat vragen kloppen, of het lukte nu niet. De standaardvragen blijven staan; je kunt ze ook zelf aanpassen.";
     });
   });
   $("vragenStandaard").addEventListener("click", function () {
