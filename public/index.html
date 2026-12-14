@@ -3719,7 +3719,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (state.aiVragen[k] || aiKlaar[k]) return Promise.resolve(state.aiVragen[k] || aiKlaar[k]);
     if (!aiZoek[k]) {
       aiZoek[k] = boekInfo(titel).then(function (info) {
-        return Promise.race([AI.vraag(vragenPrompt(titel, g, info)), new Promise(function (_, nee) { setTimeout(function () { nee(new Error("traag")); }, 45000); })]);
+        return Promise.race([AI.vraag(vragenPrompt(titel, g, info)), new Promise(function (_, nee) { setTimeout(function () { nee(new Error("traag")); }, 60000); })]);
       }).then(function (antw) {
         var v = leesVragen(antw);
         if (v) aiKlaar[k] = v;
@@ -4188,7 +4188,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       });
     })];
     if (!AI) r4(false, document.body.classList.contains("demo") ? "Niet beschikbaar in de demo." : "AI staat niet aan. Zet in Firebase AI Logic aan (Gemini Developer API).");
-    else stappen.push(Promise.race([AI.vraag('Antwoord alleen met deze JSON: {"vragen": ["Werkt het?", "Ja.", "Zeker."]}'), new Promise(function (_, nee) { setTimeout(function () { nee(new Error("geen antwoord binnen 45 seconden")); }, 45000); })])
+    else stappen.push(Promise.race([AI.vraag('Antwoord alleen met deze JSON: {"vragen": ["Werkt het?", "Ja.", "Zeker."]}'), new Promise(function (_, nee) { setTimeout(function () { nee(new Error("geen antwoord binnen een minuut")); }, 60000); })])
       .then(function (antw) { var ok = !!leesVragen(antw) || /vragen/.test(String(antw)); aiUit = !ok && aiUit; r4(ok, ok ? "De AI maakt vragen bij nieuwe boeken." : "De AI gaf een vreemd antwoord; probeer het later nog eens."); })
       .catch(function (e) { r4(false, "Lukt niet: " + String((e && (e.message || e.code)) || e).slice(0, 160) + ". Staat AI Logic aan met de Gemini Developer API?"); }));
     Promise.all(stappen).then(function () { knop.disabled = false; });

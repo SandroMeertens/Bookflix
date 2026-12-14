@@ -283,14 +283,17 @@ async function begin() {
       return { A, ai: A.getAI(app, { backend: new A.GoogleAIBackend() }) };
     }).catch((e) => { laden = null; throw e; }));
     let begin = Math.max(0, MODELLEN.indexOf(lees("bookflix.model")));
+    const overslaan = new Set(); /* modellen die deze sessie 'vol' of te traag waren */
     return {
       async vraag(prompt) {
         const { A, ai } = await laad();
         let laatste = null;
         for (let i = begin; i < MODELLEN.length; i++) {
+          if (overslaan.has(MODELLEN[i]) && i < MODELLEN.length - 1) continue;
           try {
-            const m = A.getGenerativeModel(ai, { model: MODELLEN[i], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } });
-            const r = await m.generateContent(prompt);
+            const m = A.getGenerativeModel(ai, { model: MODELLEN[i], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }, { timeout: 9000 });
+            /* Niet eindeloos wachten als een model het druk heeft of zijn tegoed op is */
+            const r = await Promise.race([m.generateContent(prompt), new Promise((_, nee) => setTimeout(() => nee(new Error("429 te traag")), 10000))]);
             if (i !== begin && !(laatste && /429|quota|resource.?exhausted|rate.?limit|too many/i.test(String(laatste.message || laatste.code)))) { begin = i; bewaar("bookflix.model", MODELLEN[i]); }
             return r.response.text();
           } catch (e) {
@@ -299,7 +302,7 @@ async function begin() {
             /* Model bestaat niet (meer): voortaan het volgende gebruiken */
             if (/not.?found|404|is not supported|unsupported|deprecat|no longer available/i.test(t)) continue;
             /* Gratis tegoed van dit model op (429): voor deze vraag het volgende model proberen */
-            if (/429|quota|resource.?exhausted|rate.?limit|too many requests/i.test(t)) continue;
+            if (/429|quota|resource.?exhausted|rate.?limit|too many requests|te traag|timed? ?out|abort/i.test(t)) { overslaan.add(MODELLEN[i]); continue; }
             throw e;
           }
         }
