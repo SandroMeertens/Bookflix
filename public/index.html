@@ -596,6 +596,18 @@ input[type=checkbox]{width:1.15em; height:1.15em; flex:none; accent-color:var(--
 .vink small{font-size:.8em; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .instel-rij{display:grid; grid-template-columns:minmax(0,10em) minmax(0,1fr); align-items:center; gap:.3em .8em}
 .instel-rij input[type=number]{max-width:7em}
+.opslag-meld{margin:.2em 0 0; color:var(--warn); font-weight:700}
+.opschoon{display:grid; gap:.7em; margin:0; padding:0; list-style:none}
+.opschoon li{display:grid; gap:.45em; padding:.7em .8em; border-radius:12px; background:rgb(255 255 255 / .05); border:1px solid rgb(255 255 255 / .08)}
+.opschoon .varianten{margin:0; color:var(--muted); font-weight:600}
+.opschoon .varianten b{color:inherit; font-weight:800}
+.opschoon .kies{display:flex; flex-wrap:wrap; gap:.5em; align-items:center}
+.opschoon .kies select{max-width:100%}
+.opschoon-hand{display:flex; flex-wrap:wrap; gap:.5em; align-items:center}
+.opschoon-hand input{flex:1 1 12em; min-width:0}
+.opslag-balk{height:.5em; border-radius:99px; background:rgb(255 255 255 / .1); overflow:hidden; max-width:22em}
+.opslag-balk i{display:block; height:100%; background:var(--ok)}
+.opslag-balk.vol i{background:var(--warn)}
 .opnieuw{display:flex; flex-wrap:wrap; align-items:center; gap:.5em 1em}
 .dialoog-voet{display:flex; justify-content:flex-end}
 
@@ -1483,6 +1495,7 @@ body:not(.lid) .alleen-lid{display:none!important}
 
 <dialog id="instellen" aria-labelledby="instelKop">
   <h2 id="instelKop">Instellen</h2>
+  <p class="opslag-meld alleen-juf" id="opslagMeld" role="status" hidden></p>
   <div class="instel-tabs" role="tablist" aria-label="Onderdelen">
     <button type="button" role="tab" data-paneel="pKlas" aria-selected="true">Klas</button>
     <button type="button" role="tab" data-paneel="pSeizoen" aria-selected="false">Seizoen</button>
@@ -1577,13 +1590,35 @@ body:not(.lid) .alleen-lid{display:none!important}
       <div class="opnieuw"><button class="knop" id="controleKnop" type="button">Controleer de koppelingen</button></div>
       <ul class="controle" id="controleLijst"></ul>
     </section>
+    <section class="instel alleen-juf" id="opschoonBlok">
+      <h3>Boeken opschonen</h3>
+      <p class="uitleg">Hier staan boeken die waarschijnlijk dubbel in Bookflix staan: met een tikfout, anders geschreven of in een andere rij. Samenvoegen houdt alle duimen, sterren, vragen en kaften; alleen de titel en de rij worden gelijk.</p>
+      <ul class="opschoon" id="opschoonLijst"></ul>
+      <p class="uitleg" id="opschoonLeeg" hidden>Geen dubbele boeken gevonden.</p>
+      <p class="uitleg"><b>Zelf een titel verbeteren.</b> Kies het boek, typ de goede titel en kies de rij.</p>
+      <div class="opschoon-hand">
+        <input type="text" id="opschoonVan" list="opschoonTitels" placeholder="Boek in Bookflix" aria-label="Boek in Bookflix" autocomplete="off">
+        <input type="text" id="opschoonNaar" list="opschoonSuggesties" placeholder="Goede titel" aria-label="Goede titel" maxlength="80" autocomplete="off">
+        <select id="opschoonRij" aria-label="Rij"></select>
+        <button class="knop" id="opschoonKnop" type="button">Aanpassen</button>
+      </div>
+      <datalist id="opschoonTitels"></datalist>
+      <datalist id="opschoonSuggesties"></datalist>
+      <p class="uitleg" id="opschoonMeld" role="status"></p>
+    </section>
     <section class="instel alleen-juf">
-      <h3>Downloaden</h3>
-      <p class="uitleg">Voor een back-up of een gesprek. Opent in Excel.</p>
+      <h3>Downloaden en reservekopie</h3>
+      <p class="uitleg">De boekenlijst en de leesvragen openen in Excel. De reservekopie bewaart de hele stand (duimen, boeken, beloningen, vragen en kaften) in één bestand; daarmee kun je alles terugzetten.</p>
       <div class="opnieuw">
         <button class="knop" id="dlBoeken" type="button">Boekenlijst</button>
         <button class="knop" id="dlVragen" type="button">Leesvragen</button>
+        <button class="knop" id="dlAlles" type="button">Reservekopie maken</button>
+        <button class="tekstknop" id="herstelKnop" type="button">Reservekopie terugzetten</button>
+        <input type="file" id="herstelBestand" accept=".json,application/json" hidden>
       </div>
+      <p class="uitleg" id="herstelMeld" role="status"></p>
+      <p class="uitleg" id="opslagTekst"></p>
+      <div class="opslag-balk" id="opslagBalk" aria-hidden="true"><i></i></div>
     </section>
     <h3>Stand corrigeren</h3>
     <div class="corrigeer" id="corrigeer"></div>
@@ -4036,6 +4071,200 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     download("bookflix-leesvragen-" + dagSleutel(new Date()) + ".csv", rijen);
   });
 
+
+  /* ---------- Opslag: hoe vol is het bestand van de klas? ----------
+     Firestore bewaart de stand in één document van hoogstens 1 MB. Ruim daarvoor waarschuwen. */
+  var OPSLAG_MAX = 1048576;
+  function opslagGrootte() { try { return new Blob([JSON.stringify(state)]).size + 2000; } catch (e) { return 0; } }
+  function toonOpslag() {
+    var n = opslagGrootte(), pct = Math.min(100, Math.round(n / OPSLAG_MAX * 100)), vol = pct >= 75;
+    $("opslagTekst").textContent = "Opslag van de klas: " + pct + "% vol (" + Math.round(n / 1024) + " kB van 1024 kB)." +
+      (vol ? " Maak een reservekopie en verwijder oude boeken of vragen die je niet meer nodig hebt." : "");
+    $("opslagBalk").classList.toggle("vol", vol);
+    $("opslagBalk").firstChild.style.width = Math.max(2, pct) + "%";
+    $("opslagMeld").hidden = !vol || !isJuf();
+    $("opslagMeld").textContent = vol ? "Let op: de opslag van de klas is " + pct + "% vol. Maak bij Overig een reservekopie." : "";
+  }
+
+  /* Reservekopie: de hele stand als bestand, en terugzetten */
+  $("dlAlles").addEventListener("click", function () {
+    var data = { bookflix: "reservekopie", versie: 1, gemaakt: new Date().toISOString(), stand: state,
+      antwoorden: antwoorden.map(function (x) { return { d: x.d, t: x.t, g: x.g, v: x.v, a: x.a, ok: !!x.ok }; }) };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    var a = document.createElement("a"); a.href = url; a.download = "bookflix-reservekopie-" + dagSleutel(new Date()) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    $("herstelMeld").textContent = "Reservekopie gemaakt. Bewaar het bestand op een veilige plek, bijvoorbeeld in OneDrive.";
+  });
+  var herstelKlaar = null, herstelTimer = 0;
+  $("herstelKnop").addEventListener("click", function () {
+    if (!herstelKlaar) { $("herstelBestand").value = ""; $("herstelBestand").click(); return; }
+    /* Tweede klik: echt terugzetten */
+    var nieuw = herstelKlaar; herstelKlaar = null; clearTimeout(herstelTimer);
+    this.textContent = "Reservekopie terugzetten";
+    stapel = [];
+    wijzig(function (s) { var n = norm(JSON.parse(JSON.stringify(nieuw))); Object.keys(s).forEach(function (k) { delete s[k]; }); Object.assign(s, n); }, false);
+    $("herstelMeld").textContent = "Teruggezet. De stand is nu weer zoals in de reservekopie.";
+  });
+  $("herstelBestand").addEventListener("change", function () {
+    var f = this.files && this.files[0], knop = $("herstelKnop");
+    if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t);
+      if (!d || d.bookflix !== "reservekopie" || !d.stand || typeof d.stand !== "object") throw new Error("geen reservekopie");
+      var s = norm(d.stand);
+      herstelKlaar = d.stand;
+      knop.textContent = "Zeker weten? Klik nog een keer";
+      $("herstelMeld").textContent = "Reservekopie van " + (d.gemaakt ? new Date(d.gemaakt).toLocaleString("nl-NL") : "onbekende datum") + ": " +
+        totaal(s) + " duimen, " + s.boeken.length + " boeken. De huidige stand (" + totaal(state) + " duimen) wordt vervangen. Klik binnen 15 seconden nog een keer om terug te zetten.";
+      clearTimeout(herstelTimer);
+      herstelTimer = setTimeout(function () { herstelKlaar = null; knop.textContent = "Reservekopie terugzetten"; $("herstelMeld").textContent = "Niet teruggezet."; }, 15000);
+    }).catch(function () { $("herstelMeld").textContent = "Dit bestand is geen reservekopie van Bookflix."; });
+  });
+
+  /* ---------- Boeken opschonen: dubbele titels samenvoegen ---------- */
+  function vergelijkNaam(t) { return normaal(String(t).replace(/&/g, " en ")); }
+  function afstand(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    var v = [], i, j;
+    for (j = 0; j <= b.length; j++) v[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var vorig = v[0]; v[0] = i;
+      for (j = 1; j <= b.length; j++) { var t = v[j]; v[j] = Math.min(v[j] + 1, v[j - 1] + 1, vorig + (a[i - 1] === b[j - 1] ? 0 : 1)); vorig = t; }
+    }
+    return v[b.length];
+  }
+  function lijkt(a, b) {
+    if (a === b) return true;
+    if ((a.match(/\d+/g) || []).join() !== (b.match(/\d+/g) || []).join()) return false;
+    var n = Math.min(a.length, b.length);
+    return n >= 8 ? afstand(a, b) <= 2 : n >= 5 ? afstand(a, b) <= 1 : false;
+  }
+  function lijstMatch(t) {
+    var n = vergelijkNaam(t), best = null;
+    BOEKENLIJST.forEach(function (x) { var m = vergelijkNaam(x.t); if (!best && lijkt(n, m)) best = x; });
+    return best;
+  }
+  function geenDubbel() { try { return JSON.parse(localStorage.getItem("bookflix.geendubbel") || "{}"); } catch (e) { return {}; } }
+  function dubbeleGroepen() {
+    var per = {}, lijst = [];
+    state.boeken.forEach(function (b) {
+      var k = sleutelVan(b.t);
+      if (!per[k]) { per[k] = { k: k, t: b.t, n: 0, g: {} }; lijst.push(per[k]); }
+      per[k].n++; per[k].g[b.g] = (per[k].g[b.g] || 0) + 1; per[k].t = b.t;
+    });
+    var groep = lijst.map(function (x, i) { return i; });
+    function wortel(i) { while (groep[i] !== i) i = groep[i] = groep[groep[i]]; return i; }
+    var namen = lijst.map(function (x) { return vergelijkNaam(x.t); });
+    for (var i = 0; i < lijst.length; i++) for (var j = i + 1; j < lijst.length; j++)
+      if (lijkt(namen[i], namen[j])) groep[wortel(j)] = wortel(i);
+    var sets = {};
+    lijst.forEach(function (x, i) { var w = wortel(i); (sets[w] = sets[w] || []).push(x); });
+    var weg = geenDubbel(), uit = [];
+    Object.keys(sets).forEach(function (w) {
+      var leden = sets[w], rijen = {};
+      leden.forEach(function (x) { Object.keys(x.g).forEach(function (g) { rijen[g] = (rijen[g] || 0) + x.g[g]; }); });
+      var match = lijstMatch(leden[0].t);
+      var fout = match && leden.length === 1 && vergelijkNaam(match.t) !== namen[lijst.indexOf(leden[0])];
+      if (leden.length < 2 && Object.keys(rijen).length < 2 && !fout) return;
+      var sig = leden.map(function (x) { return x.k + ":" + Object.keys(x.g).sort().join(""); }).sort().join("|");
+      if (weg[sig]) return;
+      uit.push({ leden: leden, rijen: rijen, match: match, sig: sig });
+    });
+    return uit.sort(function (a, b) { return b.leden.length - a.leden.length; });
+  }
+  function samenvoegen(keys, titel, g) {
+    titel = titel.replace(/\s+/g, " ").trim().slice(0, 80);
+    var nk = sleutelVan(titel);
+    if (!nk || !/^[sflwta]$/.test(g)) return;
+    /* Kaftfoto meenemen naar de nieuwe titel */
+    if (FOTO && !kaftFotos[nk]) keys.some(function (k) {
+      if (!kaftFotos[k]) return false;
+      kaftFotos[nk] = kaftFotos[k];
+      FOTO.zet(fotoId(nk), { k: nk.slice(0, 80), d: kaftFotos[k], t: Date.now() }).catch(function (e) { console.warn(e); });
+      return true;
+    });
+    stapel = [];
+    wijzig(function (s) {
+      var set = {}; keys.forEach(function (k) { set[k] = 1; });
+      s.boeken.forEach(function (b) {
+        if (!set[sleutelVan(b.t)]) return;
+        if (b.g !== g) { if (s.genres[b.g] > 0) s.genres[b.g]--; s.genres[g]++; }
+        b.t = titel; b.g = g;
+      });
+      ["vragen", "aiVragen", "kaften"].forEach(function (m) {
+        var o = s[m]; if (!o) return;
+        var goed = function (v) { return v !== undefined && !(m === "kaften" && v === "-"); };
+        if (!goed(o[nk])) for (var i = 0; i < keys.length; i++) if (goed(o[keys[i]])) { o[nk] = o[keys[i]]; break; }
+        keys.forEach(function (k) { if (k !== nk) delete o[k]; });
+      });
+    }, false);
+    boekenStempel = null;
+    toonOpschonen();
+  }
+  function rijKeuze(sel, g) {
+    sel.textContent = "";
+    GENRES.forEach(function (x) { var o = el("option", null, x.lang); o.value = x.id; if (x.id === g) o.selected = true; sel.appendChild(o); });
+  }
+  function toonOpschonen() {
+    var ul = $("opschoonLijst"); ul.textContent = "";
+    var groepen = dubbeleGroepen().slice(0, 40);
+    $("opschoonLeeg").hidden = groepen.length > 0;
+    groepen.forEach(function (gr) {
+      var li = el("li");
+      var p = el("p", "varianten");
+      gr.leden.forEach(function (x, i) {
+        if (i) p.appendChild(document.createTextNode(" + "));
+        p.appendChild(el("b", null, "“" + x.t + "”"));
+        p.appendChild(document.createTextNode(" (" + Object.keys(x.g).map(function (g) { return rijNaam(g) + " " + x.g[g] + "×"; }).join(", ") + ")"));
+      });
+      li.appendChild(p);
+      var kies = el("div", "kies"), titel = el("select"), rij = el("select");
+      titel.setAttribute("aria-label", "Titel na samenvoegen"); rij.setAttribute("aria-label", "Rij na samenvoegen");
+      var opties = [], meest = gr.leden.slice().sort(function (a, b) { return b.n - a.n; })[0];
+      if (gr.match) opties.push(gr.match.t);
+      gr.leden.forEach(function (x) { if (opties.indexOf(x.t) < 0) opties.push(x.t); });
+      opties.forEach(function (t) { var o = el("option", null, t); o.value = t; titel.appendChild(o); });
+      titel.value = gr.match ? gr.match.t : meest.t;
+      var gBeste = Object.keys(gr.rijen).sort(function (a, b) { return gr.rijen[b] - gr.rijen[a]; })[0];
+      rijKeuze(rij, gr.match && gr.match.g && gr.rijen[gr.match.g] ? gr.match.g : gBeste);
+      var ok = el("button", "knop", gr.leden.length > 1 ? "Samenvoegen" : "Aanpassen"); ok.type = "button";
+      ok.addEventListener("click", function () { samenvoegen(gr.leden.map(function (x) { return x.k; }), titel.value, rij.value); });
+      var nee = el("button", "tekstknop", "Klopt zo"); nee.type = "button";
+      nee.addEventListener("click", function () {
+        var w = geenDubbel(); w[gr.sig] = 1;
+        try { localStorage.setItem("bookflix.geendubbel", JSON.stringify(w)); } catch (e) {}
+        toonOpschonen();
+      });
+      kies.appendChild(titel); kies.appendChild(rij); kies.appendChild(ok); kies.appendChild(nee);
+      li.appendChild(kies);
+      ul.appendChild(li);
+    });
+    /* Keuzelijsten voor zelf verbeteren */
+    var dl = $("opschoonTitels"); dl.textContent = "";
+    ranglijst(state).forEach(function (x) { var o = el("option"); o.value = x.t; dl.appendChild(o); });
+    toonOpslag();
+  }
+  rijKeuze($("opschoonRij"), "a");
+  $("opschoonVan").addEventListener("change", function () {
+    var k = sleutelVan(this.value), x = ranglijst(state).filter(function (y) { return y.k === k; })[0];
+    if (x) { rijKeuze($("opschoonRij"), x.g); var m = lijstMatch(x.t); if (m && !$("opschoonNaar").value) $("opschoonNaar").value = m.t; }
+  });
+  $("opschoonNaar").addEventListener("input", function () {
+    var dl = $("opschoonSuggesties"); dl.textContent = "";
+    if (this.value.trim().length < 2) return;
+    zoekLijst(this.value).slice(0, 8).forEach(function (x) { var o = el("option"); o.value = x.t; dl.appendChild(o); });
+  });
+  $("opschoonKnop").addEventListener("click", function () {
+    var van = sleutelVan($("opschoonVan").value), naar = $("opschoonNaar").value.trim(), meld = $("opschoonMeld");
+    var x = ranglijst(state).filter(function (y) { return y.k === van; })[0];
+    if (!x) { meld.textContent = "Kies eerst een boek dat in Bookflix staat."; return; }
+    if (!naar) { meld.textContent = "Typ de goede titel."; return; }
+    samenvoegen([van], naar, $("opschoonRij").value);
+    meld.textContent = "“" + x.t + "” heet nu “" + naar.replace(/\s+/g, " ").slice(0, 80) + "” (" + rijNaam($("opschoonRij").value) + ").";
+    $("opschoonVan").value = ""; $("opschoonNaar").value = "";
+  });
+
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
      (320 x 480) en bij de klas bewaard, zodat elk apparaat dezelfde kaft laat zien. */
@@ -4771,6 +5000,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
       var ja = b.dataset.paneel === id; b.setAttribute("aria-selected", String(ja)); $(b.dataset.paneel).hidden = !ja;
     });
+    if (id === "pOverig") toonOpschonen();
     try { localStorage.setItem("bookflix.instelpaneel", id); } catch (e) {}
   }
   Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
@@ -4778,6 +5008,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   });
   function instelOpen(paneel) {
     $("belMeld").hidden = true;
+    toonOpslag();
     var p = paneel; if (!p) { try { p = localStorage.getItem("bookflix.instelpaneel"); } catch (e) {} }
     instelPaneel($(p || "") ? p : "pKlas");
     var d = $("instellen");
