@@ -2357,10 +2357,21 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (/books\.google/.test(u) && !/&fife=/.test(u)) u += "&fife=w400-h600";
     return u;
   }
+  /* Google Boeken geeft soms 'te veel verzoeken' (429). Dan een kwartier niet meer vragen:
+     dat scheelt tientallen mislukte verzoeken (en tijd); Open Library en Wikipedia nemen het over. */
+  var googlePauzeTot = 0;
+  try { googlePauzeTot = +sessionStorage.getItem("bookflix.googlepauze") || 0; } catch (e) {}
   function googleZoek(q, nl) {
+    if (Date.now() < googlePauzeTot) return Promise.reject(new Error("google pauze"));
     var url = "https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(q) + "&printType=books&maxResults=15" +
       (nl ? "&langRestrict=nl" : "") + "&fields=items(volumeInfo(title,subtitle,authors,imageLinks,description,language))";
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error("google " + r.status); return r.json(); }).then(function (j) {
+    return fetch(url).then(function (r) {
+      if (r.status === 429 || r.status === 403) {
+        googlePauzeTot = Date.now() + 15 * 60 * 1000;
+        try { sessionStorage.setItem("bookflix.googlepauze", String(googlePauzeTot)); } catch (e) {}
+      }
+      if (!r.ok) throw new Error("google " + r.status); return r.json();
+    }).then(function (j) {
       return (j.items || []).map(function (it) {
         var v = it.volumeInfo || {}, l = v.imageLinks || {};
         return { t: String(v.title || "").slice(0, 80), a: (v.authors || []).slice(0, 2).join(", "), img: kaftUrl(l.thumbnail || l.smallThumbnail || ""),
