@@ -1890,11 +1890,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         });
         return v;
       })(),
-      aiVersie: 2,
+      aiVersie: 3,
       aiVragen: (function () {
         /* Automatisch gemaakte vragen per titel. Versie 1 verzon soms namen: die vragen worden één keer opnieuw gemaakt */
         var v = {};
-        if (d.aiVersie === 2 && d.aiVragen && typeof d.aiVragen === "object") Object.keys(d.aiVragen).slice(0, 600).forEach(function (x) {
+        if (d.aiVersie === 3 && d.aiVragen && typeof d.aiVragen === "object") Object.keys(d.aiVragen).slice(0, 600).forEach(function (x) {
           var q = d.aiVragen[x];
           if (Array.isArray(q) && q.length === 3 && q.every(function (y) { return typeof y === "string" && y.trim(); })) v[x.slice(0, 80)] = q.map(function (y) { return y.slice(0, 160); });
         });
@@ -3730,6 +3730,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       niveaus + "\n" +
       "Belangrijk: verzin niets. Gebruik alleen namen van personages, plekken en voorwerpen die letterlijk in de achterflaptekst hierboven staan. " +
       "Staat een naam niet in die tekst, gebruik hem dan niet, ook niet als je denkt dat je het boek kent. Een vraag met een verzonnen naam is erger dan een algemene vraag. " +
+      "Vraag alleen naar de inhoud van het verhaal (bij een weetboek: naar de onderwerpen). Nooit naar de schrijver, de tekenaar, de uitgave, jaartallen of hoe het boek gemaakt is, ook als de tekst daar vooral over gaat. " +
       "Maak de vragen wel zo specifiek mogelijk voor dit boek, met de namen en gebeurtenissen uit de achterflap als startpunt (bijvoorbeeld: wat er daarna gebeurt, hoe het afloopt, waarom iemand iets doet). " +
       "Eenvoudig Nederlands, korte zinnen, hoogstens 140 tekens per vraag, elke vraag eindigt met een vraagteken.\n" +
       "Geef alleen JSON terug, precies zo: {\"vragen\": [\"...\", \"...\", \"...\"]}";
