@@ -49,7 +49,7 @@ if (!firebaseConfig || !firebaseConfig.apiKey || VOORBEELD) {
 async function begin() {
   /* Kleine Firebase-bundel (inloggen + database). De AI-module komt pas binnen als er vragen gemaakt worden.
      De bestandsnamen bevatten een vingerafdruk: de browser mag ze dus een jaar bewaren. */
-  const F = await import("./vendor/fb-kern-GZ7TAGYD.js");
+  const F = await import("./vendor/fb-kern-IJN5K6LU.js");
   const app = F.initializeApp(firebaseConfig);
   const auth = F.getAuth(app);
   const db = F.initializeFirestore(app, {});
@@ -267,11 +267,21 @@ async function begin() {
   /* ---------- AI voor leesvragen (Firebase AI Logic, Gemini Developer API) ----------
      Werkt alleen als AI Logic in de Firebase-console aanstaat. Lukt het niet, dan gebruikt
      Bookflix de standaardvragen. Modelnamen veranderen in de loop van de tijd: we proberen ze op volgorde. */
+  /* Openbare sitesleutel van reCAPTCHA v3 (geregistreerd voor bookflix-a358c.web.app); de geheime sleutel staat alleen in Firebase */
+  const RECAPTCHA_SLEUTEL = "6Lf9iEcuAAAAAIHnddwDMwyzZLNq4-LCE8BOKRti";
   const MODELLEN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
   function maakAI() {
     let laden = null;
-    const laad = () => laden || (laden = import("./vendor/fb-ai-X5SMCKNT.js").then((A) => ({ A, ai: A.getAI(app, { backend: new A.GoogleAIBackend() }) }))
-      .catch((e) => { laden = null; throw e; }));
+    /* Google verplicht App Check voor AI Logic: met reCAPTCHA v3 bewijst Bookflix dat de vraag echt van deze site komt.
+       Alleen geladen op het moment dat er vragen gemaakt worden (op het apparaat van de leerkracht). */
+    let check = false;
+    const laad = () => laden || (laden = import("./vendor/fb-ai-SS3WS5CI.js").then((A) => {
+      if (!check) {
+        try { A.initializeAppCheck(app, { provider: new A.ReCaptchaV3Provider(RECAPTCHA_SLEUTEL), isTokenAutoRefreshEnabled: true }); check = true; }
+        catch (e) { if (/already/i.test(String(e && e.message))) check = true; else console.warn("App Check:", e); }
+      }
+      return { A, ai: A.getAI(app, { backend: new A.GoogleAIBackend() }) };
+    }).catch((e) => { laden = null; throw e; }));
     let begin = Math.max(0, MODELLEN.indexOf(lees("bookflix.model")));
     return {
       async vraag(prompt) {

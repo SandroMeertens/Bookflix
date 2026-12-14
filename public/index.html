@@ -17,8 +17,8 @@
 <!-- Alles voor de opslag tegelijk ophalen, terwijl de pagina nog wordt opgebouwd -->
 <link rel="modulepreload" href="opslag.js">
 <link rel="modulepreload" href="config.js">
-<link rel="modulepreload" href="vendor/fb-kern-GZ7TAGYD.js">
-<link rel="modulepreload" href="vendor/fb-deel-F4PZSRNN.js">
+<link rel="modulepreload" href="vendor/fb-kern-IJN5K6LU.js">
+<link rel="modulepreload" href="vendor/fb-deel-EGKAWTSH.js">
 <style>
 /* Lettertypes staan in de eigen map (fonts/), zodat ze ook werken als het schoolnetwerk Google Fonts blokkeert */
 @font-face{font-family:"Bebas Neue"; font-weight:400; font-display:swap; src:url(fonts/bebas-neue-400.woff2) format("woff2")}
@@ -846,6 +846,8 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
 @keyframes intro-door{0%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:scale(5)}}
 @keyframes intro-straal{0%{opacity:0; transform:translateX(-50%) scaleX(.3)} 30%{opacity:1} 100%{opacity:0; transform:translateX(calc(-50% + var(--x))) scaleX(1.4)}}
 @keyframes intro-flits{0%{opacity:0} 35%{opacity:.8} 100%{opacity:0}}
+/* reCAPTCHA-logo niet in beeld (de verplichte vermelding staat bij Instellen > Overig) */
+.grecaptcha-badge{visibility:hidden!important}
 /* Muziek tijdens de leestijd: klein en rustig in de hoek, helder zodra je het scherm aanraakt */
 .stil-muziek{position:absolute; z-index:3; right:4cqw; bottom:calc(5cqh + 2.6em); width:min(360px, 34cqw); border-radius:14px; overflow:hidden;
   box-shadow:0 1em 2.5em -1em rgb(0 0 0 / .8); opacity:.42; transition:opacity .4s}
@@ -1570,6 +1572,7 @@ body:not(.lid) .alleen-lid{display:none!important}
     <div class="paneel" id="pOverig" role="tabpanel" hidden>
     <section class="instel alleen-juf" id="controleBlok">
       <h3>Werkt alles?</h3>
+      <p class="uitleg recaptcha-tekst">De vragen bij boeken worden beveiligd met reCAPTCHA van Google. Daarvoor gelden het <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">privacybeleid</a> en de <a href="https://policies.google.com/terms" target="_blank" rel="noopener">voorwaarden</a> van Google.</p>
       <p class="uitleg">Controleert opslaan, boeken zoeken, kaften en de vragen van de AI.</p>
       <div class="opnieuw"><button class="knop" id="controleKnop" type="button">Controleer de koppelingen</button></div>
       <ul class="controle" id="controleLijst"></ul>
