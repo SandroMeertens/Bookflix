@@ -3980,7 +3980,21 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   var AI = null, aiZoek = {}, aiUit = false;
   var infoZoek = {};
   /* Gevonden achterflappen onthouden in dit apparaat: dan hoeft Bookflix niet elke keer opnieuw te zoeken */
-  var INFO_OPSLAG = "bookflix.achterflap.v1";
+  var INFO_OPSLAG = "bookflix.achterflap.v2";
+  try { localStorage.removeItem("bookflix.achterflap.v1"); } catch (e) {}
+  /* De schrijver uit de boekenlijst: zo pakken we niet per ongeluk een ander boek met dezelfde titel */
+  function verwachteAuteur(titel) {
+    var n = vergelijkNaam(titel), a = [];
+    for (var i = 0; i < BOEKENLIJST.length; i++) if (vergelijkNaam(BOEKENLIJST[i].t) === n && BOEKENLIJST[i].a) a.push(BOEKENLIJST[i].a);
+    return a.join(", ");
+  }
+  function auteurPast(gevonden, verwacht) {
+    var namen = String(verwacht || "").split(/,| en | & /).map(function (x) { return normaal(x).split(" ").pop(); })
+      .filter(function (x) { return x && x.length > 2; });
+    if (!namen.length) return true;
+    var g = " " + normaal(gevonden || "") + " ";
+    return namen.some(function (a) { return g.indexOf(" " + a + " ") >= 0; });
+  }
   function infoGeheugen() { try { return JSON.parse(localStorage.getItem(INFO_OPSLAG) || "{}"); } catch (e) { return {}; } }
   function infoBewaar(k, info) {
     try {
@@ -3991,7 +4005,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     } catch (e) {}
   }
   function boekInfo(titel, auteur) {
-    var k = sleutelVan(titel);
+    var k = sleutelVan(titel), verwacht = auteur || verwachteAuteur(titel);
     if (!infoZoek[k]) {
       var oud = infoGeheugen()[k];
       /* Een goede achterflap blijft 90 dagen geldig; "niets gevonden" maar 3 dagen */
@@ -4002,10 +4016,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       var googleWasUit = Date.now() < googlePauzeTot;
       /* Dezelfde zoektocht als voor de kaft: het best passende boek met achterflaptekst */
       infoZoek[k] = zoekAlles(titel).catch(function () { return []; }).then(function (a) {
+        a = a.filter(function (x) { return auteurPast(x.a, verwacht); });
         var best = a.filter(function (x) { return x.s >= 55 && x.desc && !x.wiki; })[0] || a.filter(function (x) { return x.s >= 55; })[0] || {};
-        return metWiki({ auteur: auteur || best.a || "", tekst: best.desc || "" }, titel);
+        return metWiki({ auteur: verwacht || best.a || "", tekst: best.desc || "" }, titel, verwacht);
       }).then(function (info) {
-        return info.tekst.length >= 120 ? info : metOpenLibrary(info, titel);
+        return info.tekst.length >= 120 ? info : metOpenLibrary(info, titel, verwacht);
       }).then(function (info) {
         /* Niets bewaren als Google tijdens het zoeken op pauze stond: dan proberen we het later gewoon opnieuw */
         if (info.tekst.length >= 120 || (!googleWasUit && Date.now() >= googlePauzeTot)) infoBewaar(k, info);
@@ -4016,12 +4031,12 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     return infoZoek[k];
   }
   /* Open Library heeft bij veel (vertaalde) boeken een korte inhoud, vaak in het Engels */
-  function metOpenLibrary(info, titel) {
+  function metOpenLibrary(info, titel, verwacht) {
     return fetch("https://openlibrary.org/search.json?limit=5&fields=key,title,author_name&title=" + encodeURIComponent(titel))
       .then(function (r) { if (!r.ok) throw new Error("ol " + r.status); return r.json(); })
       .then(function (j) {
         var d = (j.docs || []).map(function (x) { return { t: x.title || "", a: (x.author_name || [])[0] || "", key: x.key }; })
-          .filter(function (x) { return x.key && /^\/works\/OL\d+W$/.test(x.key) && past(x, titel) >= 75; })[0];
+          .filter(function (x) { return x.key && /^\/works\/OL\d+W$/.test(x.key) && past(x, titel) >= 75 && auteurPast(x.a, verwacht); })[0];
         if (!d) return info;
         return fetch("https://openlibrary.org" + d.key + ".json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (w) {
           var tekst = schoonTekst(typeof w.description === "string" ? w.description : (w.description && w.description.value) || "")
@@ -4032,10 +4047,10 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       }).catch(function () { return info; });
   }
   /* Een korte achterflap aanvullen met de inhoud van Wikipedia: dan kan de AI betere vragen maken */
-  function metWiki(info, titel) {
+  function metWiki(info, titel, verwacht) {
     if (info.tekst.length >= 400) return Promise.resolve(info);
     return wikiZoek(titel).then(function (w) {
-      var best = w.map(function (x) { x.s = past(x, titel); return x; }).filter(function (x) { return x.s >= 75; })
+      var best = w.map(function (x) { x.s = past(x, titel); return x; }).filter(function (x) { return x.s >= 75 && auteurPast(x.a, verwacht); })
         .sort(function (a, b) { return b.s - a.s; })[0];
       if (!best || info.tekst.indexOf(best.desc.slice(0, 60)) >= 0) return info;
       return { auteur: info.auteur || best.a, tekst: (info.tekst ? info.tekst + " " : "") + best.desc };
@@ -4052,6 +4067,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       niveaus + "\n" +
       "Belangrijk: verzin niets. Gebruik alleen namen van personages, plekken en voorwerpen die letterlijk in de achterflaptekst hierboven staan. " +
       "Staat een naam niet in die tekst, gebruik hem dan niet, ook niet als je denkt dat je het boek kent. Een vraag met een verzonnen naam is erger dan een algemene vraag. " +
+      "Gaat de achterflaptekst duidelijk niet over een kinder- of jeugdboek met deze titel (maar bijvoorbeeld over een echt persoon, een boek voor volwassenen of iets anders), geef dan precies {\"vragen\": []} terug. " +
       "Vraag alleen naar de inhoud van het verhaal (bij een weetboek: naar de onderwerpen). Nooit naar de schrijver, de tekenaar, de uitgave, jaartallen of hoe het boek gemaakt is, ook als de tekst daar vooral over gaat. " +
       "Maak de vragen wel zo specifiek mogelijk voor dit boek, met de namen en gebeurtenissen uit de achterflap als startpunt (bijvoorbeeld: wat er daarna gebeurt, hoe het afloopt, waarom iemand iets doet). " +
       "Eenvoudig Nederlands, korte zinnen, hoogstens 140 tekens per vraag, elke vraag eindigt met een vraagteken.\n" +
