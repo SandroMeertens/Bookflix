@@ -1967,7 +1967,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         return v;
       })(),
       /* Boeken die Bookflix zelf heeft bijgeleerd uit de klas: titel, schrijver en rij (voor de zoekfunctie) */
-      geleerd: (Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
+      leerVersie: 2,
+      geleerd: (d.leerVersie === 2 && Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
         return x && typeof x.t === "string" && x.t.trim() && /^[sflwta]$/.test(x.g);
       }).slice(-600).map(function (x) {
         return { t: x.t.trim().slice(0, 80), a: typeof x.a === "string" ? x.a.slice(0, 80) : "", g: x.g };
@@ -2457,7 +2458,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   function googleZoek(q, nl) {
     if (Date.now() < googlePauzeTot) return Promise.reject(new Error("google pauze"));
     var url = "https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(q) + "&printType=books&maxResults=15" +
-      (nl ? "&langRestrict=nl" : "") + "&fields=items(volumeInfo(title,subtitle,authors,imageLinks,description,language))";
+      (nl ? "&langRestrict=nl" : "") + "&fields=items(volumeInfo(title,subtitle,authors,imageLinks,description,language,publishedDate))";
     var sleutel = state.boekSleutel && Date.now() >= sleutelUitTot ? state.boekSleutel : "";
     return fetch(url + (sleutel ? "&key=" + encodeURIComponent(sleutel) : "")).then(function (r) {
       if (sleutel && (r.status === 403 || r.status === 400)) {
@@ -2476,7 +2477,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       return (j.items || []).map(function (it) {
         var v = it.volumeInfo || {}, l = v.imageLinks || {};
         return { t: String(v.title || "").slice(0, 80), a: (v.authors || []).slice(0, 2).join(", "), img: kaftUrl(l.thumbnail || l.smallThumbnail || ""),
-          desc: schoonTekst(v.description).slice(0, 1200), taal: v.language || "" };
+          desc: schoonTekst(v.description).slice(0, 1200), taal: v.language || "", jaar: parseInt(String(v.publishedDate || ""), 10) || 0 };
       }).filter(function (x) { return x.t; });
     });
   }
@@ -4602,7 +4603,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
      Op het apparaat van de leerkracht zoekt Bookflix rustig, één boek tegelijk, de echte titel en schrijver op
      en zet het boek in de eigen collectie. Daarna vindt de zoekfunctie het meteen, met de goede schrijfwijze. */
   var leerBezig = false, leerMis = {};
-  try { leerMis = JSON.parse(localStorage.getItem("bookflix.leren.mis") || "{}"); } catch (e) {}
+  try { localStorage.removeItem("bookflix.leren.mis"); leerMis = JSON.parse(localStorage.getItem("bookflix.leren.mis2") || "{}"); } catch (e) {}
   function leerBekend(titel) {
     var n = vergelijkNaam(titel);
     return alleBoeken().some(function (x) { var m = vergelijkNaam(x.t); return m === n || lijktOpTitel(n, m); });
@@ -4618,14 +4619,28 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     zoekAlles(open.t).then(function (a) {
       var n = vergelijkNaam(open.t);
       /* Alleen een boek dat echt dezelfde titel heeft (hooguit een tikfout of leestekens anders), met een schrijver */
+      /* Nederlandse uitgave van na 1980 met een schrijver. De titel is gelijk (of een tikfout), of de klas zette er
+         de reeksnaam voor ("mees kees een pittig klasje" = "Een pittig klasje"). */
+      var voorvoegsel = "";
       var best = a.filter(function (x) {
         var m = vergelijkNaam(x.t);
-        return x.a && !x.wiki && (m === n || lijktOpTitel(n, m));
+        if (!x.a || x.wiki || x.taal !== "nl" || (x.jaar && x.jaar < 1980)) return false;
+        if (m === n || lijktOpTitel(n, m)) return true;
+        var reeks = n.length > m.length && m.split(" ").length >= 2 && n.slice(-m.length - 1) === " " + m;
+        /* Of andersom: Google zet er een lidwoord of reeksnaam voor ("het giga gif boek") */
+        var langer = m.length > n.length && n.split(" ").length >= 2 && m.slice(-n.length - 1) === " " + n;
+        return reeks || langer;
       })[0];
-      if (!best) { leerMis[open.k] = Date.now(); try { localStorage.setItem("bookflix.leren.mis", JSON.stringify(leerMis)); } catch (e) {} return; }
-      var titel = best.t.replace(/\s+/g, " ").trim().slice(0, 80);
+      if (best && vergelijkNaam(best.t) !== n && !lijktOpTitel(n, vergelijkNaam(best.t)) && n.length > vergelijkNaam(best.t).length) {
+        var woorden = open.t.replace(/\s+/g, " ").trim().split(" ");
+        voorvoegsel = woorden.slice(0, woorden.length - vergelijkNaam(best.t).split(" ").length).map(function (w, i) {
+          return i && /^(en|de|het|van|der|den|op|in|met)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1);
+        }).join(" ");
+      }
+      if (!best) { leerMis[open.k] = Date.now(); try { localStorage.setItem("bookflix.leren.mis2", JSON.stringify(leerMis)); } catch (e) {} return; }
+      var titel = ((voorvoegsel ? voorvoegsel + ": " : "") + best.t.replace(/\s+/g, " ").trim()).slice(0, 80);
       /* Schreef de klas het netjes (met hoofdletters)? Dan die schrijfwijze; anders die van Google */
-      if (open.t !== open.t.toLowerCase() && vergelijkNaam(open.t) === vergelijkNaam(titel)) titel = open.t;
+      if (!voorvoegsel && open.t !== open.t.toLowerCase() && vergelijkNaam(open.t) === vergelijkNaam(titel)) titel = open.t;
       wijzig(function (s) {
         if (s.geleerd.some(function (y) { return vergelijkNaam(y.t) === vergelijkNaam(titel); })) return;
         s.geleerd.push({ t: titel, a: best.a.slice(0, 80), g: open.g });
