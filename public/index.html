@@ -254,7 +254,7 @@ h2{font-family:var(--display); font-weight:400; font-size:1.9em; letter-spacing:
 .legenda{display:flex; flex-wrap:wrap; gap:.5em}
 .legenda .chip b{font-weight:800; font-variant-numeric:tabular-nums}
 
-input[type=text], input[type=url], input[type=number], input[type=date], input[type=time], select{
+input[type=text], input[type=url], input[type=password], input[type=number], input[type=date], input[type=time], select{
   font:inherit; font-weight:700; color:var(--fg); background:var(--field);
   border:1px solid var(--line); border-radius:8px; padding:.4em .6em; width:100%; min-width:0;
 }
@@ -920,7 +920,7 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
   .intro-woord span, .intro-onder{opacity:1} .intro-stralen{display:none}
 }
 @media (pointer:coarse){
-  input[type=text], input[type=url], input[type=number], input[type=date], .acties input{font-size:max(1em,16px)}
+  input[type=text], input[type=url], input[type=password], input[type=number], input[type=date], .acties input{font-size:max(1em,16px)}
   .knop{min-height:40px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -1028,6 +1028,7 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
 .inv-bedoel.let{outline:3px solid var(--warn)}
 .inv-bedoel button{font:inherit}
 .inv-bedoel .knop{padding:.35em 1.1em; min-height:0}
+.gemeld:empty, .opschoon:empty{display:none}
 .gemeld{display:grid; gap:.6em; margin:0; padding:0; list-style:none}
 .gemeld li{display:grid; gap:.4em; padding:.7em .8em; border-radius:12px; background:rgb(255 255 255 / .05); border:1px solid rgb(255 255 255 / .08)}
 .gemeld .boek{color:var(--muted); font-weight:700; margin:0}
@@ -1618,7 +1619,7 @@ body:not(.lid) .alleen-lid{display:none!important}
       <h3>Sleutel voor Google Boeken</h3>
       <p class="uitleg">Met een eigen sleutel deelt Bookflix de zoeklimiet van Google Boeken niet meer met de rest van het schoolnetwerk. Plak hier de sleutel uit de Google Cloud-console. Alle iPads en het digibord gebruiken hem dan vanzelf.</p>
       <div class="opschoon-hand">
-        <input type="text" id="boekSleutel" placeholder="Plak hier de sleutel" aria-label="Sleutel voor Google Boeken" autocomplete="off" spellcheck="false" maxlength="60">
+        <input type="password" id="boekSleutel" placeholder="Plak hier de sleutel" aria-label="Sleutel voor Google Boeken" autocomplete="off" spellcheck="false" maxlength="60">
         <button class="knop" id="boekSleutelKnop" type="button">Opslaan en testen</button>
       </div>
       <p class="uitleg" id="boekSleutelMeld" role="status"></p>
