@@ -1614,6 +1614,15 @@ body:not(.lid) .alleen-lid{display:none!important}
       <div class="opnieuw"><button class="knop" id="controleKnop" type="button">Controleer de koppelingen</button></div>
       <ul class="controle" id="controleLijst"></ul>
     </section>
+    <section class="instel alleen-juf" id="sleutelBlok">
+      <h3>Sleutel voor Google Boeken</h3>
+      <p class="uitleg">Met een eigen sleutel deelt Bookflix de zoeklimiet van Google Boeken niet meer met de rest van het schoolnetwerk. Plak hier de sleutel uit de Google Cloud-console. Alle iPads en het digibord gebruiken hem dan vanzelf.</p>
+      <div class="opschoon-hand">
+        <input type="text" id="boekSleutel" placeholder="Plak hier de sleutel" aria-label="Sleutel voor Google Boeken" autocomplete="off" spellcheck="false" maxlength="60">
+        <button class="knop" id="boekSleutelKnop" type="button">Opslaan en testen</button>
+      </div>
+      <p class="uitleg" id="boekSleutelMeld" role="status"></p>
+    </section>
     <section class="instel alleen-juf" id="gemeldBlok">
       <h3>Gemelde vragen</h3>
       <p class="uitleg">Vragen waarvan een leerling zei dat ze niet kloppen. Die vraag is meteen vervangen door een algemene vraag. Klopt de vraag toch, zet hem dan terug.</p>
@@ -1955,6 +1964,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         });
         return v;
       })(),
+      /* Openbare sleutel voor Google Boeken (alleen te gebruiken vanaf de Bookflix-website) */
+      boekSleutel: typeof d.boekSleutel === "string" && /^[A-Za-z0-9_-]{20,60}$/.test(d.boekSleutel) ? d.boekSleutel : "",
       foutVragen: (Array.isArray(d.foutVragen) ? d.foutVragen : []).filter(function (x) {
         return x && typeof x.k === "string" && typeof x.v === "string" && x.k && x.v;
       }).slice(-150).map(function (x) {
@@ -2439,7 +2450,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (Date.now() < googlePauzeTot) return Promise.reject(new Error("google pauze"));
     var url = "https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(q) + "&printType=books&maxResults=15" +
       (nl ? "&langRestrict=nl" : "") + "&fields=items(volumeInfo(title,subtitle,authors,imageLinks,description,language))";
-    var sleutel = window.bookflixSleutel && Date.now() >= sleutelUitTot ? window.bookflixSleutel : "";
+    var sleutel = state.boekSleutel && Date.now() >= sleutelUitTot ? state.boekSleutel : "";
     return fetch(url + (sleutel ? "&key=" + encodeURIComponent(sleutel) : "")).then(function (r) {
       if (sleutel && (r.status === 403 || r.status === 400)) {
         sleutelUitTot = Date.now() + 24 * 3600 * 1000;
@@ -4522,6 +4533,31 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   $("gpuOk").addEventListener("click", function () { gpuStil(dagSleutel(new Date())); });
   setTimeout(gpuControle, 6000);
 
+
+  /* ---------- Sleutel voor Google Boeken ---------- */
+  function toonSleutel() {
+    $("boekSleutel").value = state.boekSleutel || "";
+    $("boekSleutelMeld").textContent = state.boekSleutel ? "Er is een sleutel ingesteld." : "Nog geen sleutel: Bookflix zoekt zonder sleutel.";
+  }
+  $("boekSleutelKnop").addEventListener("click", function () {
+    var k = $("boekSleutel").value.trim(), meld = $("boekSleutelMeld");
+    if (k && !/^[A-Za-z0-9_-]{20,60}$/.test(k)) { meld.textContent = "Dit lijkt geen sleutel. Kopieer hem nog een keer uit de console."; return; }
+    meld.textContent = k ? "Testen…" : "";
+    var bewaar = function () {
+      wijzig(function (s) { s.boekSleutel = k; }, false);
+      sleutelUitTot = 0; googlePauzeTot = 0;
+      try { localStorage.removeItem("bookflix.googlesleutel.uit"); sessionStorage.removeItem("bookflix.googlepauze"); } catch (e) {}
+    };
+    if (!k) { bewaar(); meld.textContent = "Sleutel weggehaald. Bookflix zoekt weer zonder sleutel."; return; }
+    fetch("https://www.googleapis.com/books/v1/volumes?q=intitle:matilda&maxResults=1&fields=items(volumeInfo(title))&key=" + encodeURIComponent(k))
+      .then(function (r) {
+        if (r.ok) { bewaar(); meld.textContent = "Werkt! De sleutel is opgeslagen."; return; }
+        meld.textContent = r.status === 403 || r.status === 400
+          ? "Google weigert deze sleutel nog (" + r.status + "). Een nieuwe sleutel werkt soms pas na 5 minuten. Probeer het straks nog eens."
+          : "Google gaf foutcode " + r.status + ". Probeer het straks nog eens.";
+      }).catch(function () { meld.textContent = "Geen verbinding met Google. Probeer het straks nog eens."; });
+  });
+
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
      (320 x 480) en bij de klas bewaard, zodat elk apparaat dezelfde kaft laat zien. */
@@ -5268,7 +5304,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
       var ja = b.dataset.paneel === id; b.setAttribute("aria-selected", String(ja)); $(b.dataset.paneel).hidden = !ja;
     });
-    if (id === "pOverig") { toonOpschonen(); toonGemeld(); }
+    if (id === "pOverig") { toonOpschonen(); toonGemeld(); toonSleutel(); }
     try { localStorage.setItem("bookflix.instelpaneel", id); } catch (e) {}
   }
   Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {

@@ -49,8 +49,6 @@ if (!firebaseConfig || !firebaseConfig.apiKey || VOORBEELD) {
 async function begin() {
   /* Kleine Firebase-bundel (inloggen + database). De AI-module komt pas binnen als er vragen gemaakt worden.
      De bestandsnamen bevatten een vingerafdruk: de browser mag ze dus een jaar bewaren. */
-  /* Dezelfde openbare sleutel geeft Bookflix een eigen limiet bij Google Boeken (zie googleZoek in index.html) */
-  window.bookflixSleutel = firebaseConfig.apiKey;
   const F = await import("./vendor/fb-kern-IJN5K6LU.js");
   const app = F.initializeApp(firebaseConfig);
   const auth = F.getAuth(app);
