@@ -1967,8 +1967,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         return v;
       })(),
       /* Boeken die Bookflix zelf heeft bijgeleerd uit de klas: titel, schrijver en rij (voor de zoekfunctie) */
-      leerVersie: 2,
-      geleerd: (d.leerVersie === 2 && Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
+      leerVersie: 3,
+      geleerd: (d.leerVersie === 3 && Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
         return x && typeof x.t === "string" && x.t.trim() && /^[sflwta]$/.test(x.g);
       }).slice(-600).map(function (x) {
         return { t: x.t.trim().slice(0, 80), a: typeof x.a === "string" ? x.a.slice(0, 80) : "", g: x.g };
@@ -4638,7 +4638,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         }).join(" ");
       }
       if (!best) { leerMis[open.k] = Date.now(); try { localStorage.setItem("bookflix.leren.mis2", JSON.stringify(leerMis)); } catch (e) {} return; }
-      var titel = ((voorvoegsel ? voorvoegsel + ": " : "") + best.t.replace(/\s+/g, " ").trim()).slice(0, 80);
+      var gt = best.t.replace(/\s+/g, " ").trim();
+      /* "Asterix en" + "Het geschenk van Caesar" wordt "Asterix en het geschenk van Caesar"; anders reeks: titel */
+      var titel = (!voorvoegsel ? gt : /\s(en|de|het|van|in|op|met)$/i.test(" " + voorvoegsel)
+        ? voorvoegsel + " " + gt.charAt(0).toLowerCase() + gt.slice(1)
+        : voorvoegsel + ": " + gt).slice(0, 80);
       /* Schreef de klas het netjes (met hoofdletters)? Dan die schrijfwijze; anders die van Google */
       if (!voorvoegsel && open.t !== open.t.toLowerCase() && vergelijkNaam(open.t) === vergelijkNaam(titel)) titel = open.t;
       wijzig(function (s) {
