@@ -1967,8 +1967,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         return v;
       })(),
       /* Boeken die Bookflix zelf heeft bijgeleerd uit de klas: titel, schrijver en rij (voor de zoekfunctie) */
-      leerVersie: 3,
-      geleerd: (d.leerVersie === 3 && Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
+      leerVersie: 4,
+      geleerd: (d.leerVersie === 4 && Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
         return x && typeof x.t === "string" && x.t.trim() && /^[sflwta]$/.test(x.g);
       }).slice(-600).map(function (x) {
         return { t: x.t.trim().slice(0, 80), a: typeof x.a === "string" ? x.a.slice(0, 80) : "", g: x.g };
@@ -4635,7 +4635,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         var woorden = open.t.replace(/\s+/g, " ").trim().split(" ");
         voorvoegsel = woorden.slice(0, woorden.length - vergelijkNaam(best.t).split(" ").length).map(function (w, i) {
           return i && /^(en|de|het|van|der|den|op|in|met)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1);
-        }).join(" ");
+        }).join(" ").replace(/[\s\-\u2013:,.]+$/, "");
       }
       if (!best) { leerMis[open.k] = Date.now(); try { localStorage.setItem("bookflix.leren.mis2", JSON.stringify(leerMis)); } catch (e) {} return; }
       var gt = best.t.replace(/\s+/g, " ").trim();
