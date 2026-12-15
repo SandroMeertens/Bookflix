@@ -596,7 +596,7 @@ input[type=checkbox]{width:1.15em; height:1.15em; flex:none; accent-color:var(--
 .vink small{font-size:.8em; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .instel-rij{display:grid; grid-template-columns:minmax(0,10em) minmax(0,1fr); align-items:center; gap:.3em .8em}
 .instel-rij input[type=number]{max-width:7em}
-.gpu-meld{position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:80; width:min(52rem, calc(100% - 2rem)); display:grid; gap:.6em; padding:1.2em 1.4em; border-radius:18px; background:#26262b; border:1px solid rgb(255 255 255 / .14); box-shadow:0 12px 40px rgb(0 0 0 / .5); font-size:clamp(1rem, 1.25vw, 1.35rem); line-height:1.45}
+.gpu-meld{position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:25; width:min(52rem, calc(100% - 2rem)); display:grid; gap:.6em; padding:1.2em 1.4em; border-radius:18px; background:#26262b; border:1px solid rgb(255 255 255 / .14); box-shadow:0 12px 40px rgb(0 0 0 / .5); font-size:clamp(1rem, 1.25vw, 1.35rem); line-height:1.45}
 .gpu-meld[hidden]{display:none}
 .gpu-meld b{font-size:1.1em}
 .gpu-meld .knop{font-size:1em}
@@ -1657,6 +1657,7 @@ body:not(.lid) .alleen-lid{display:none!important}
         <input type="file" id="herstelBestand" accept=".json,application/json" hidden>
       </div>
       <p class="uitleg" id="herstelMeld" role="status"></p>
+      <p class="uitleg" id="leerTekst"></p>
       <p class="uitleg" id="opslagTekst"></p>
       <div class="opslag-balk" id="opslagBalk" aria-hidden="true"><i></i></div>
     </section>
@@ -1965,6 +1966,12 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         });
         return v;
       })(),
+      /* Boeken die Bookflix zelf heeft bijgeleerd uit de klas: titel, schrijver en rij (voor de zoekfunctie) */
+      geleerd: (Array.isArray(d.geleerd) ? d.geleerd : []).filter(function (x) {
+        return x && typeof x.t === "string" && x.t.trim() && /^[sflwta]$/.test(x.g);
+      }).slice(-600).map(function (x) {
+        return { t: x.t.trim().slice(0, 80), a: typeof x.a === "string" ? x.a.slice(0, 80) : "", g: x.g };
+      }),
       /* Openbare sleutel voor Google Boeken (alleen te gebruiken vanaf de Bookflix-website) */
       boekSleutel: typeof d.boekSleutel === "string" && /^[A-Za-z0-9_-]{20,60}$/.test(d.boekSleutel) ? d.boekSleutel : "",
       foutVragen: (Array.isArray(d.foutVragen) ? d.foutVragen : []).filter(function (x) {
@@ -2793,10 +2800,20 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     });
     return uit;
   })();
+  /* De vaste boekenlijst plus wat Bookflix zelf uit de klas heeft bijgeleerd */
+  var alleBoekenMemo = null, alleBoekenStempel = "";
+  function alleBoeken() {
+    var g = state.geleerd || [], st = g.length + "|" + (g.length ? g[g.length - 1].t : "");
+    if (!alleBoekenMemo || st !== alleBoekenStempel) {
+      alleBoekenStempel = st;
+      alleBoekenMemo = BOEKENLIJST.concat(g.map(function (x) { return { t: x.t, a: x.a, g: x.g, img: "", desc: "", taal: "nl", lijst: true, geleerd: true }; }));
+    }
+    return alleBoekenMemo;
+  }
   function zoekLijst(tekst) {
     /* Langere zoektekst: een tikfout mag (dan telt alleen de woordovereenkomst) */
     var grens = normaal(tekst).length >= 6 ? 45 : 60;
-    return BOEKENLIJST.map(function (x) { var y = Object.assign({}, x); y.s = past(y, tekst) + 10; return y; })
+    return alleBoeken().map(function (x) { var y = Object.assign({}, x); y.s = past(y, tekst) + 10; return y; })
       .filter(function (x) { return x.s >= grens; })
       .sort(function (a, b) { return b.s - a.s; });
   }
@@ -3321,6 +3338,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     boekTeken();
     setTimeout(vulKaften, 0);
     setTimeout(vulVragen, 1500);
+    setTimeout(leerBoeken, 2500);
     volgorde.forEach(function (g) {
       var opt = document.createElement("option"); opt.value = g.t; data.appendChild(opt);
     });
@@ -3985,7 +4003,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   /* De schrijver uit de boekenlijst: zo pakken we niet per ongeluk een ander boek met dezelfde titel */
   function verwachteAuteur(titel) {
     var n = vergelijkNaam(titel), a = [];
-    for (var i = 0; i < BOEKENLIJST.length; i++) if (vergelijkNaam(BOEKENLIJST[i].t) === n && BOEKENLIJST[i].a) a.push(BOEKENLIJST[i].a);
+    var L = alleBoeken();
+    for (var i = 0; i < L.length; i++) if (vergelijkNaam(L[i].t) === n && L[i].a && a.indexOf(L[i].a) < 0) a.push(L[i].a);
     return a.join(", ");
   }
   function auteurPast(gevonden, verwacht) {
@@ -4245,6 +4264,9 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   var OPSLAG_MAX = 1048576;
   function opslagGrootte() { try { return new Blob([JSON.stringify(state)]).size + 2000; } catch (e) { return 0; } }
   function toonOpslag() {
+    var gl = (state.geleerd || []).length;
+    $("leerTekst").textContent = "De zoekfunctie kent " + alleBoeken().length + " boeken" +
+      (gl ? ", waarvan Bookflix er " + gl + " zelf heeft bijgeleerd uit wat jullie klas leest." : ". Leest de klas een boek dat er nog niet bij staat, dan zoekt Bookflix het zelf op en leert het bij.");
     var n = opslagGrootte(), pct = Math.min(100, Math.round(n / OPSLAG_MAX * 100)), vol = pct >= 75;
     $("opslagTekst").textContent = "Opslag van de klas: " + pct + "% vol (" + Math.round(n / 1024) + " kB van 1024 kB)." +
       (vol ? " Maak een reservekopie en verwijder oude boeken of vragen die je niet meer nodig hebt." : "");
@@ -4310,7 +4332,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   }
   function lijstMatch(t) {
     var n = vergelijkNaam(t), best = null;
-    BOEKENLIJST.forEach(function (x) { var m = vergelijkNaam(x.t); if (!best && lijktOpTitel(n, m)) best = x; });
+    alleBoeken().forEach(function (x) { var m = vergelijkNaam(x.t); if (!best && lijktOpTitel(n, m)) best = x; });
     return best;
   }
   function geenDubbel() { try { return JSON.parse(localStorage.getItem("bookflix.geendubbel") || "{}"); } catch (e) { return {}; } }
@@ -4485,12 +4507,12 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   function titelVoorstel(titel) {
     var n = vergelijkNaam(titel);
     if (n.length < 4) return null;
-    var eigen = ranglijst(state), i;
+    var eigen = ranglijst(state), i, LB = alleBoeken();
     /* Precies hetzelfde, alleen anders geschreven (hoofdletters, leestekens): die schrijfwijze nemen we stil over */
     for (i = 0; i < eigen.length; i++) if (vergelijkNaam(eigen[i].t) === n) return { t: eigen[i].t, g: eigen[i].g, stil: true };
-    for (i = 0; i < BOEKENLIJST.length; i++) if (vergelijkNaam(BOEKENLIJST[i].t) === n) return { t: BOEKENLIJST[i].t, g: BOEKENLIJST[i].g, stil: true, lijst: true };
+    for (i = 0; i < LB.length; i++) if (vergelijkNaam(LB[i].t) === n) return { t: LB[i].t, g: LB[i].g, stil: true, lijst: true };
     /* Een tikfout: eerst een boek uit de lijst, dan een boek dat al op de plank staat */
-    for (i = 0; i < BOEKENLIJST.length; i++) if (lijktOpTitel(n, vergelijkNaam(BOEKENLIJST[i].t))) return { t: BOEKENLIJST[i].t, g: BOEKENLIJST[i].g, lijst: true };
+    for (i = 0; i < LB.length; i++) if (lijktOpTitel(n, vergelijkNaam(LB[i].t))) return { t: LB[i].t, g: LB[i].g, lijst: true };
     for (i = 0; i < eigen.length; i++) if (lijktOpTitel(n, vergelijkNaam(eigen[i].t))) return { t: eigen[i].t, g: eigen[i].g };
     return null;
   }
@@ -4574,6 +4596,44 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
           : "Google gaf foutcode " + r.status + ". Probeer het straks nog eens.";
       }).catch(function () { meld.textContent = "Geen verbinding met Google. Probeer het straks nog eens."; });
   });
+
+
+  /* ---------- Zelf bijleren: boeken uit de klas die nog niet in de lijst staan ----------
+     Op het apparaat van de leerkracht zoekt Bookflix rustig, één boek tegelijk, de echte titel en schrijver op
+     en zet het boek in de eigen collectie. Daarna vindt de zoekfunctie het meteen, met de goede schrijfwijze. */
+  var leerBezig = false, leerMis = {};
+  try { leerMis = JSON.parse(localStorage.getItem("bookflix.leren.mis") || "{}"); } catch (e) {}
+  function leerBekend(titel) {
+    var n = vergelijkNaam(titel);
+    return alleBoeken().some(function (x) { var m = vergelijkNaam(x.t); return m === n || lijktOpTitel(n, m); });
+  }
+  function leerBoeken() {
+    if (leerBezig || !kanSchrijven || !isJuf() || document.body.classList.contains("lid") || Date.now() < googlePauzeTot) return;
+    var nu = Date.now(), open = ranglijst(state).filter(function (x) {
+      var m = leerMis[x.k];
+      return vergelijkNaam(x.t).length >= 3 && !leerBekend(x.t) && !(m && nu - m < 14 * 864e5);
+    })[0];
+    if (!open) return;
+    leerBezig = true;
+    zoekAlles(open.t).then(function (a) {
+      var n = vergelijkNaam(open.t);
+      /* Alleen een boek dat echt dezelfde titel heeft (hooguit een tikfout of leestekens anders), met een schrijver */
+      var best = a.filter(function (x) {
+        var m = vergelijkNaam(x.t);
+        return x.a && !x.wiki && (m === n || lijktOpTitel(n, m));
+      })[0];
+      if (!best) { leerMis[open.k] = Date.now(); try { localStorage.setItem("bookflix.leren.mis", JSON.stringify(leerMis)); } catch (e) {} return; }
+      var titel = best.t.replace(/\s+/g, " ").trim().slice(0, 80);
+      /* Schreef de klas het netjes (met hoofdletters)? Dan die schrijfwijze; anders die van Google */
+      if (open.t !== open.t.toLowerCase() && vergelijkNaam(open.t) === vergelijkNaam(titel)) titel = open.t;
+      wijzig(function (s) {
+        if (s.geleerd.some(function (y) { return vergelijkNaam(y.t) === vergelijkNaam(titel); })) return;
+        s.geleerd.push({ t: titel, a: best.a.slice(0, 80), g: open.g });
+        if (s.geleerd.length > 600) s.geleerd = s.geleerd.slice(-600);
+      }, false);
+    }, function () { /* Google even niet bereikbaar: later opnieuw */ })
+      .then(function () { setTimeout(function () { leerBezig = false; leerBoeken(); }, 4000); });
+  }
 
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
