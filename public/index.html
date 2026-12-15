@@ -596,6 +596,12 @@ input[type=checkbox]{width:1.15em; height:1.15em; flex:none; accent-color:var(--
 .vink small{font-size:.8em; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .instel-rij{display:grid; grid-template-columns:minmax(0,10em) minmax(0,1fr); align-items:center; gap:.3em .8em}
 .instel-rij input[type=number]{max-width:7em}
+.gpu-meld{position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:80; width:min(52rem, calc(100% - 2rem)); display:grid; gap:.6em; padding:1.2em 1.4em; border-radius:18px; background:#26262b; border:1px solid rgb(255 255 255 / .14); box-shadow:0 12px 40px rgb(0 0 0 / .5); font-size:clamp(1rem, 1.25vw, 1.35rem); line-height:1.45}
+.gpu-meld[hidden]{display:none}
+.gpu-meld b{font-size:1.1em}
+.gpu-meld .knop{font-size:1em}
+.gpu-meld p{margin:0}
+.gpu-meld .opnieuw{justify-content:flex-end}
 .opslag-meld{margin:.2em 0 0; color:var(--warn); font-weight:700}
 .opschoon{display:grid; gap:.7em; margin:0; padding:0; list-style:none}
 .opschoon li{display:grid; gap:.45em; padding:.7em .8em; border-radius:12px; background:rgb(255 255 255 / .05); border:1px solid rgb(255 255 255 / .08)}
@@ -1219,6 +1225,13 @@ body:not(.lid) .alleen-lid{display:none!important}
     </div>
   </header>
 
+  <div class="gpu-meld alleen-juf" id="gpuMeld" role="status" hidden>
+    <b>Bookflix hapert op deze computer</b>
+    <p>De browser gebruikt de videokaart niet<span id="gpuNaam"></span>. Zo los je het op: Windows-instellingen &rarr; Systeem &rarr; Beeldscherm &rarr; Graphics &rarr; kies je browser &rarr; <b>Hoge prestaties</b>. Start daarna de browser helemaal opnieuw (typ <b>edge://restart</b> in de adresbalk).</p>
+    <div class="opnieuw">
+      <button class="knop" id="gpuOk" type="button">Sluiten voor vandaag</button>
+    </div>
+  </div>
   <main class="start" id="start">
     <div class="start-tekst">
       <p class="eyebrow" id="startEyebrow">Seizoen 1</p>
@@ -2418,11 +2431,23 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
      dat scheelt tientallen mislukte verzoeken (en tijd); Open Library en Wikipedia nemen het over. */
   var googlePauzeTot = 0;
   try { googlePauzeTot = +sessionStorage.getItem("bookflix.googlepauze") || 0; } catch (e) {}
+  /* Met de sleutel van het project heeft Bookflix een eigen limiet bij Google Boeken, los van de rest van het schoolnetwerk.
+     Staat Google Boeken voor die sleutel (nog) niet aan, dan zoekt Bookflix een dag lang zonder sleutel. */
+  var sleutelUitTot = 0;
+  try { sleutelUitTot = +localStorage.getItem("bookflix.googlesleutel.uit") || 0; } catch (e) {}
   function googleZoek(q, nl) {
     if (Date.now() < googlePauzeTot) return Promise.reject(new Error("google pauze"));
     var url = "https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(q) + "&printType=books&maxResults=15" +
       (nl ? "&langRestrict=nl" : "") + "&fields=items(volumeInfo(title,subtitle,authors,imageLinks,description,language))";
-    return fetch(url).then(function (r) {
+    var sleutel = window.bookflixSleutel && Date.now() >= sleutelUitTot ? window.bookflixSleutel : "";
+    return fetch(url + (sleutel ? "&key=" + encodeURIComponent(sleutel) : "")).then(function (r) {
+      if (sleutel && (r.status === 403 || r.status === 400)) {
+        sleutelUitTot = Date.now() + 24 * 3600 * 1000;
+        try { localStorage.setItem("bookflix.googlesleutel.uit", String(sleutelUitTot)); } catch (e) {}
+        return fetch(url);
+      }
+      return r;
+    }).then(function (r) {
       if (r.status === 429 || r.status === 403) {
         googlePauzeTot = Date.now() + 15 * 60 * 1000;
         try { sessionStorage.setItem("bookflix.googlepauze", String(googlePauzeTot)); } catch (e) {}
@@ -3942,16 +3967,57 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
      Alleen de titel en de achterflaptekst gaan naar die diensten, nooit iets van een leerling. */
   var AI = null, aiZoek = {}, aiUit = false;
   var infoZoek = {};
+  /* Gevonden achterflappen onthouden in dit apparaat: dan hoeft Bookflix niet elke keer opnieuw te zoeken */
+  var INFO_OPSLAG = "bookflix.achterflap.v1";
+  function infoGeheugen() { try { return JSON.parse(localStorage.getItem(INFO_OPSLAG) || "{}"); } catch (e) { return {}; } }
+  function infoBewaar(k, info) {
+    try {
+      var m = infoGeheugen(), keys = Object.keys(m);
+      m[k] = { a: info.auteur.slice(0, 80), t: info.tekst.slice(0, 1500), d: Date.now() };
+      if (keys.length > 400) keys.sort(function (a, b) { return m[a].d - m[b].d; }).slice(0, keys.length - 400).forEach(function (x) { delete m[x]; });
+      localStorage.setItem(INFO_OPSLAG, JSON.stringify(m));
+    } catch (e) {}
+  }
   function boekInfo(titel, auteur) {
     var k = sleutelVan(titel);
     if (!infoZoek[k]) {
+      var oud = infoGeheugen()[k];
+      /* Een goede achterflap blijft 90 dagen geldig; "niets gevonden" maar 3 dagen */
+      if (oud && Date.now() - oud.d < (oud.t.length >= 120 ? 90 : 3) * 864e5) {
+        infoZoek[k] = Promise.resolve({ auteur: auteur || oud.a, tekst: oud.t });
+        return infoZoek[k];
+      }
+      var googleWasUit = Date.now() < googlePauzeTot;
       /* Dezelfde zoektocht als voor de kaft: het best passende boek met achterflaptekst */
       infoZoek[k] = zoekAlles(titel).catch(function () { return []; }).then(function (a) {
         var best = a.filter(function (x) { return x.s >= 55 && x.desc && !x.wiki; })[0] || a.filter(function (x) { return x.s >= 55; })[0] || {};
         return metWiki({ auteur: auteur || best.a || "", tekst: best.desc || "" }, titel);
-      }).catch(function () { return { auteur: "", tekst: "" }; });
+      }).then(function (info) {
+        return info.tekst.length >= 120 ? info : metOpenLibrary(info, titel);
+      }).then(function (info) {
+        /* Niets bewaren als Google tijdens het zoeken op pauze stond: dan proberen we het later gewoon opnieuw */
+        if (info.tekst.length >= 120 || (!googleWasUit && Date.now() >= googlePauzeTot)) infoBewaar(k, info);
+        else delete infoZoek[k];
+        return info;
+      }).catch(function () { delete infoZoek[k]; return { auteur: "", tekst: "" }; });
     }
     return infoZoek[k];
+  }
+  /* Open Library heeft bij veel (vertaalde) boeken een korte inhoud, vaak in het Engels */
+  function metOpenLibrary(info, titel) {
+    return fetch("https://openlibrary.org/search.json?limit=5&fields=key,title,author_name&title=" + encodeURIComponent(titel))
+      .then(function (r) { if (!r.ok) throw new Error("ol " + r.status); return r.json(); })
+      .then(function (j) {
+        var d = (j.docs || []).map(function (x) { return { t: x.title || "", a: (x.author_name || [])[0] || "", key: x.key }; })
+          .filter(function (x) { return x.key && /^\/works\/OL\d+W$/.test(x.key) && past(x, titel) >= 75; })[0];
+        if (!d) return info;
+        return fetch("https://openlibrary.org" + d.key + ".json").then(function (r) { return r.ok ? r.json() : {}; }).then(function (w) {
+          var tekst = schoonTekst(typeof w.description === "string" ? w.description : (w.description && w.description.value) || "")
+            .replace(/\(\[source\][\s\S]*$/i, "").replace(/-{3,}[\s\S]*$/, "").slice(0, 1200).trim();
+          if (tekst.length < 80) return info;
+          return { auteur: info.auteur || d.a, tekst: (info.tekst ? info.tekst + " " : "") + tekst };
+        });
+      }).catch(function () { return info; });
   }
   /* Een korte achterflap aanvullen met de inhoud van Wikipedia: dan kan de AI betere vragen maken */
   function metWiki(info, titel) {
@@ -4033,6 +4099,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   }
   /* Op het apparaat van de leerkracht: titels zonder vragen één voor één voorzien */
   var vulVragenBezig = false, vragenMislukt = {};
+  var vulVragenWekker = 0;
   function vulVragen() {
     if (vulVragenBezig || !AI || aiUit || !kanSchrijven || document.body.classList.contains("lid")) return;
     var open = null;
@@ -4045,7 +4112,15 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     var ko = sleutelVan(open.t);
     maakVragen(open.t, open.g).then(function (v) {
       if (v && !state.aiVragen[ko]) wijzig(function (s) { s.aiVragen[ko] = v; }, false);
-      if (!v) vragenMislukt[ko] = true;
+      if (!v) {
+        /* Lukte het niet omdat Google Boeken op pauze stond? Dan na de pauze nog een keer proberen */
+        vragenMislukt[ko] = Date.now() < googlePauzeTot ? "pauze" : true;
+        if (vragenMislukt[ko] === "pauze" && !vulVragenWekker) vulVragenWekker = setTimeout(function () {
+          vulVragenWekker = 0;
+          Object.keys(vragenMislukt).forEach(function (x) { if (vragenMislukt[x] === "pauze") delete vragenMislukt[x]; });
+          vulVragen();
+        }, Math.max(60000, googlePauzeTot - Date.now() + 5000));
+      }
       setTimeout(function () { vulVragenBezig = false; vulVragen(); }, 3000);
     });
   }
@@ -4413,6 +4488,39 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (!$("invBedoel").hidden && bedoelVoor === titel) { $("invBedoel").classList.add("let"); return false; }
     return true;
   }
+
+
+  /* ---------- Gebruikt de browser de videokaart? ----------
+     Na een Windows-update kan Edge terugvallen op tekenen zonder videokaart. Dan hapert alles.
+     De browser zegt dat zelf in de naam van de 'renderer'. Alleen op het digibord (leerkracht), hoogstens één keer per dag. */
+  function zonderVideokaart() {
+    try {
+      var c = document.createElement("canvas"), gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) return { naam: "" };
+      var ext = gl.getExtension("WEBGL_debug_renderer_info");
+      var naam = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || "");
+      var lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+      return /basic render|swiftshader|llvmpipe|software|softpipe|microsoft basic/i.test(naam) ? { naam: naam } : null;
+    } catch (e) { return null; }
+  }
+  var gpuPogingen = 0;
+  function gpuControle() {
+    if (document.body.classList.contains("lid") || /\bmeet\b/.test(location.search)) return;
+    if (!isJuf()) { if (++gpuPogingen < 6) setTimeout(gpuControle, 10000); return; }
+    var vandaag = dagSleutel(new Date()), stil = "";
+    try { stil = localStorage.getItem("bookflix.gpumelding") || ""; } catch (e) {}
+    if (stil === "nooit" || stil === vandaag) return;
+    var r = zonderVideokaart();
+    if (!r) return;
+    $("gpuNaam").textContent = /basic render/i.test(r.naam) ? " (Edge gebruikt de “Microsoft Basic Render Driver”)" : "";
+    $("gpuMeld").hidden = false;
+  }
+  function gpuStil(waarde) {
+    try { localStorage.setItem("bookflix.gpumelding", waarde); } catch (e) {}
+    $("gpuMeld").hidden = true;
+  }
+  $("gpuOk").addEventListener("click", function () { gpuStil(dagSleutel(new Date())); });
+  setTimeout(gpuControle, 6000);
 
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
