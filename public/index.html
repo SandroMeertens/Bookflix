@@ -1017,6 +1017,15 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
 #invKlaar{justify-self:start; margin-top:.2em}
 .inv-vragen{display:grid; gap:.65em}
 .inv-vraag{display:grid; gap:.3em}
+.inv-vraag .vraag-fout{justify-self:start; font-size:.8em; opacity:.75}
+.inv-bedoel{display:flex; flex-wrap:wrap; align-items:center; gap:.5em; margin:.5em 0 0; padding:.55em .8em; border-radius:12px; background:rgb(255 255 255 / .12); font-weight:700}
+.inv-bedoel.let{outline:3px solid var(--warn)}
+.inv-bedoel button{font:inherit}
+.inv-bedoel .knop{padding:.35em 1.1em; min-height:0}
+.gemeld{display:grid; gap:.6em; margin:0; padding:0; list-style:none}
+.gemeld li{display:grid; gap:.4em; padding:.7em .8em; border-radius:12px; background:rgb(255 255 255 / .05); border:1px solid rgb(255 255 255 / .08)}
+.gemeld .boek{color:var(--muted); font-weight:700; margin:0}
+.gemeld .vr{margin:0; font-weight:700}
 .inv-vraag label{font-weight:700}
 .inv-vraag textarea{font:inherit; font-weight:600; font-size:max(1.05em,16px); color:var(--fg); background:var(--field); border:1px solid var(--line); border-radius:8px; padding:.45em .65em; min-height:3em; resize:vertical; width:100%}
 .inv-vraag textarea:focus-visible{outline:3px solid var(--fg); outline-offset:2px}
@@ -1312,6 +1321,7 @@ body:not(.lid) .alleen-lid{display:none!important}
           <input type="text" id="invTitel" maxlength="80" placeholder="Typ de titel of de schrijver" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="invSug">
           <ul class="inv-sug" id="invSug" role="listbox" aria-label="Gevonden boeken" hidden></ul>
         </div>
+        <p class="inv-bedoel" id="invBedoel" role="status" hidden></p>
         <p class="inv-label" id="invRijKop"><span class="inv-nr">2</span>Wat voor boek is het?</p>
         <div class="inv-rijen" id="invRijen" role="radiogroup" aria-labelledby="invRijKop"></div>
         <button class="knop wit groot alleen-lid" id="invVerder" type="button" disabled>Naar de vragen</button>
@@ -1496,6 +1506,7 @@ body:not(.lid) .alleen-lid{display:none!important}
 <dialog id="instellen" aria-labelledby="instelKop">
   <h2 id="instelKop">Instellen</h2>
   <p class="opslag-meld alleen-juf" id="opslagMeld" role="status" hidden></p>
+  <p class="opslag-meld alleen-juf" id="gemeldMeld" role="status" hidden></p>
   <div class="instel-tabs" role="tablist" aria-label="Onderdelen">
     <button type="button" role="tab" data-paneel="pKlas" aria-selected="true">Klas</button>
     <button type="button" role="tab" data-paneel="pSeizoen" aria-selected="false">Seizoen</button>
@@ -1589,6 +1600,12 @@ body:not(.lid) .alleen-lid{display:none!important}
       <p class="uitleg">Controleert opslaan, boeken zoeken, kaften en de vragen van de AI.</p>
       <div class="opnieuw"><button class="knop" id="controleKnop" type="button">Controleer de koppelingen</button></div>
       <ul class="controle" id="controleLijst"></ul>
+    </section>
+    <section class="instel alleen-juf" id="gemeldBlok">
+      <h3>Gemelde vragen</h3>
+      <p class="uitleg">Vragen waarvan een leerling zei dat ze niet kloppen. Die vraag is meteen vervangen door een algemene vraag. Klopt de vraag toch, zet hem dan terug.</p>
+      <ul class="gemeld" id="gemeldLijst"></ul>
+      <p class="uitleg" id="gemeldLeeg">Er zijn geen gemelde vragen.</p>
     </section>
     <section class="instel alleen-juf" id="opschoonBlok">
       <h3>Boeken opschonen</h3>
@@ -1925,6 +1942,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         });
         return v;
       })(),
+      foutVragen: (Array.isArray(d.foutVragen) ? d.foutVragen : []).filter(function (x) {
+        return x && typeof x.k === "string" && typeof x.v === "string" && x.k && x.v;
+      }).slice(-150).map(function (x) {
+        return { k: x.k.slice(0, 80), v: x.v.slice(0, 200), d: typeof x.d === "string" ? x.d.slice(0, 10) : "", gezien: !!x.gezien };
+      }),
       aiVersie: 3,
       aiVragen: (function () {
         /* Automatisch gemaakte vragen per titel. Versie 1 verzon soms namen: die vragen worden één keer opnieuw gemaakt */
@@ -3913,7 +3935,9 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   }
   function vragenVoor(titel, g) {
     var k = sleutelVan(titel), v = state.vragen[k] || reeksVragen(titel) || state.aiVragen[k] || aiKlaar[k];
-    return v && v.length === 3 ? v.slice() : standaardVragen(titel, g);
+    var st = standaardVragen(titel, g);
+    if (!v || v.length !== 3) return st;
+    return v.map(function (x, i) { return isGemeld(k, x) ? st[i] : x; });
   }
 
   /* ---------- Vragen bij het boek laten maken ----------
@@ -4178,7 +4202,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     }
     return v[b.length];
   }
-  function lijkt(a, b) {
+  function lijktOpTitel(a, b) {
     if (a === b) return true;
     if ((a.match(/\d+/g) || []).join() !== (b.match(/\d+/g) || []).join()) return false;
     var n = Math.min(a.length, b.length);
@@ -4186,7 +4210,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   }
   function lijstMatch(t) {
     var n = vergelijkNaam(t), best = null;
-    BOEKENLIJST.forEach(function (x) { var m = vergelijkNaam(x.t); if (!best && lijkt(n, m)) best = x; });
+    BOEKENLIJST.forEach(function (x) { var m = vergelijkNaam(x.t); if (!best && lijktOpTitel(n, m)) best = x; });
     return best;
   }
   function geenDubbel() { try { return JSON.parse(localStorage.getItem("bookflix.geendubbel") || "{}"); } catch (e) { return {}; } }
@@ -4201,7 +4225,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     function wortel(i) { while (groep[i] !== i) i = groep[i] = groep[groep[i]]; return i; }
     var namen = lijst.map(function (x) { return vergelijkNaam(x.t); });
     for (var i = 0; i < lijst.length; i++) for (var j = i + 1; j < lijst.length; j++)
-      if (lijkt(namen[i], namen[j])) groep[wortel(j)] = wortel(i);
+      if (lijktOpTitel(namen[i], namen[j])) groep[wortel(j)] = wortel(i);
     var sets = {};
     lijst.forEach(function (x, i) { var w = wortel(i); (sets[w] = sets[w] || []).push(x); });
     var weg = geenDubbel(), uit = [];
@@ -4217,7 +4241,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     });
     return uit.sort(function (a, b) { return b.leden.length - a.leden.length; });
   }
-  function samenvoegen(keys, titel, g) {
+  function boekenSamenvoegen(keys, titel, g) {
     titel = titel.replace(/\s+/g, " ").trim().slice(0, 80);
     var nk = sleutelVan(titel);
     if (!nk || !/^[sflwta]$/.test(g)) return;
@@ -4273,7 +4297,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       var gBeste = Object.keys(gr.rijen).sort(function (a, b) { return gr.rijen[b] - gr.rijen[a]; })[0];
       rijKeuze(rij, gr.match && gr.match.g && gr.rijen[gr.match.g] ? gr.match.g : gBeste);
       var ok = el("button", "knop", gr.leden.length > 1 ? "Samenvoegen" : "Aanpassen"); ok.type = "button";
-      ok.addEventListener("click", function () { samenvoegen(gr.leden.map(function (x) { return x.k; }), titel.value, rij.value); });
+      ok.addEventListener("click", function () { boekenSamenvoegen(gr.leden.map(function (x) { return x.k; }), titel.value, rij.value); });
       var nee = el("button", "tekstknop", "Klopt zo"); nee.type = "button";
       nee.addEventListener("click", function () {
         var w = geenDubbel(); w[gr.sig] = 1;
@@ -4304,10 +4328,94 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     var x = ranglijst(state).filter(function (y) { return y.k === van; })[0];
     if (!x) { meld.textContent = "Kies eerst een boek dat in Bookflix staat."; return; }
     if (!naar) { meld.textContent = "Typ de goede titel."; return; }
-    samenvoegen([van], naar, $("opschoonRij").value);
+    boekenSamenvoegen([van], naar, $("opschoonRij").value);
     meld.textContent = "“" + x.t + "” heet nu “" + naar.replace(/\s+/g, " ").slice(0, 80) + "” (" + rijNaam($("opschoonRij").value) + ").";
     $("opschoonVan").value = ""; $("opschoonNaar").value = "";
   });
+
+
+  /* ---------- Een vraag die niet klopt: de leerling meldt hem, de leerkracht kijkt ernaar ---------- */
+  function isGemeld(k, v) { return (state.foutVragen || []).some(function (x) { return x.k === k && x.v === v; }); }
+  function vraagMelden(titel, i, vr) {
+    var k = sleutelVan(titel);
+    if (!kanSchrijven) return;
+    wijzig(function (s) {
+      if (s.foutVragen.some(function (x) { return x.k === k && x.v === vr; })) return;
+      s.foutVragen.push({ k: k, v: vr, d: dagSleutel(new Date()), gezien: false });
+      if (s.foutVragen.length > 150) s.foutVragen = s.foutVragen.slice(-150);
+    }, false);
+    /* Meteen een andere vraag op die plek; het antwoord dat er stond hoort bij de oude vraag */
+    var st = standaardVragen(titel, invRij);
+    if (invVast && invVast.v) invVast.v[i] = st[i];
+    var ta = $("invAntw" + i); if (ta) ta.value = "";
+    invVragenSleutel = "x";
+    invVragenTeken();
+    var blok = $("invAntw" + i) && $("invAntw" + i).parentNode;
+    if (blok) blok.appendChild(el("p", "uitleg", "Bedankt! Je krijgt een andere vraag. Je leerkracht kijkt ernaar."));
+  }
+  function toonGemeld() {
+    var lijst = (state.foutVragen || []).filter(function (x) { return !x.gezien; }), ul = $("gemeldLijst");
+    var titels = {}; ranglijst(state).forEach(function (x) { titels[x.k] = x.t; });
+    ul.textContent = "";
+    $("gemeldLeeg").hidden = lijst.length > 0;
+    lijst.slice().reverse().forEach(function (x) {
+      var li = el("li");
+      li.appendChild(el("p", "boek", (titels[x.k] || x.k) + (x.d ? " · gemeld op " + x.d.split("-").reverse().join("-") : "")));
+      li.appendChild(el("p", "vr", x.v));
+      var rij = el("div", "opnieuw");
+      var terug = el("button", "knop", "Klopt wel, terugzetten"); terug.type = "button";
+      terug.addEventListener("click", function () {
+        wijzig(function (s) { s.foutVragen = s.foutVragen.filter(function (y) { return !(y.k === x.k && y.v === x.v); }); }, false);
+        toonGemeld();
+      });
+      var weg = el("button", "tekstknop", "Klopt inderdaad niet"); weg.type = "button";
+      weg.addEventListener("click", function () {
+        wijzig(function (s) { s.foutVragen.forEach(function (y) { if (y.k === x.k && y.v === x.v) y.gezien = true; }); }, false);
+        toonGemeld();
+      });
+      rij.appendChild(terug); rij.appendChild(weg); li.appendChild(rij);
+      ul.appendChild(li);
+    });
+    var n = lijst.length;
+    $("gemeldMeld").hidden = !n || !isJuf();
+    $("gemeldMeld").textContent = n ? (n === 1 ? "Een leerling meldde een vraag die niet klopt." : n + " vragen gemeld die niet kloppen.") + " Kijk bij Overig." : "";
+  }
+
+  /* ---------- "Bedoel je ...?" bij een tikfout in de titel ---------- */
+  function titelVoorstel(titel) {
+    var n = vergelijkNaam(titel);
+    if (n.length < 4) return null;
+    var eigen = ranglijst(state), i;
+    /* Precies hetzelfde, alleen anders geschreven (hoofdletters, leestekens): die schrijfwijze nemen we stil over */
+    for (i = 0; i < eigen.length; i++) if (vergelijkNaam(eigen[i].t) === n) return { t: eigen[i].t, g: eigen[i].g, stil: true };
+    for (i = 0; i < BOEKENLIJST.length; i++) if (vergelijkNaam(BOEKENLIJST[i].t) === n) return { t: BOEKENLIJST[i].t, g: BOEKENLIJST[i].g, stil: true, lijst: true };
+    /* Een tikfout: eerst een boek uit de lijst, dan een boek dat al op de plank staat */
+    for (i = 0; i < BOEKENLIJST.length; i++) if (lijktOpTitel(n, vergelijkNaam(BOEKENLIJST[i].t))) return { t: BOEKENLIJST[i].t, g: BOEKENLIJST[i].g, lijst: true };
+    for (i = 0; i < eigen.length; i++) if (lijktOpTitel(n, vergelijkNaam(eigen[i].t))) return { t: eigen[i].t, g: eigen[i].g };
+    return null;
+  }
+  var bedoelVoor = "", bedoelNee = {};
+  function bedoelToon() {
+    var p = $("invBedoel"), titel = $("invTitel").value.trim(), v = titelVoorstel(titel);
+    p.classList.remove("let");
+    if (!v || v.stil || bedoelNee[vergelijkNaam(titel)]) { p.hidden = true; bedoelVoor = ""; return; }
+    bedoelVoor = titel;
+    p.textContent = "";
+    p.appendChild(document.createTextNode("Bedoel je “" + v.t + "”?"));
+    var ja = el("button", "knop", "Ja"); ja.type = "button";
+    ja.addEventListener("click", function () { p.hidden = true; bedoelVoor = ""; sugKies({ t: v.t, g: v.g, lijst: v.lijst, eigen: !v.lijst }); });
+    var nee = el("button", "tekstknop", "Nee, mijn titel klopt"); nee.type = "button";
+    nee.addEventListener("click", function () { bedoelNee[vergelijkNaam(titel)] = 1; p.hidden = true; bedoelVoor = ""; });
+    p.appendChild(ja); p.appendChild(nee);
+    p.hidden = false;
+  }
+  /* Vlak voor verder gaan: stil de goede schrijfwijze nemen, of eerst de vraag laten zien */
+  function titelNakijken() {
+    var titel = $("invTitel").value.trim(), v = titelVoorstel(titel);
+    if (v && v.stil && v.t !== titel) { $("invTitel").value = v.t; invTeken(); return true; }
+    if (!$("invBedoel").hidden && bedoelVoor === titel) { $("invBedoel").classList.add("let"); return false; }
+    return true;
+  }
 
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
@@ -4412,7 +4520,13 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
           var blok = el("div", "inv-vraag"), lab = el("label", null, (i + 1) + ". " + vr), ta = document.createElement("textarea");
           ta.id = "invAntw" + i; lab.htmlFor = ta.id; ta.maxLength = 400; ta.rows = 2; ta.value = oud[i] || "";
           ta.addEventListener("input", invKlaarZet);
-          blok.appendChild(lab); blok.appendChild(ta); doos.appendChild(blok);
+          blok.appendChild(lab); blok.appendChild(ta);
+          if (vr !== standaardVragen(titel, invRij)[i]) {
+            var fout = el("button", "tekstknop vraag-fout", "Klopt deze vraag niet?"); fout.type = "button";
+            fout.addEventListener("click", function () { vraagMelden(titel, i, vr); });
+            blok.appendChild(fout);
+          }
+          doos.appendChild(blok);
         });
       }
     }
@@ -4518,7 +4632,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     }
     if (s.desc) infoZoek[k] = metWiki({ auteur: s.a || "", tekst: s.desc }, s.t);
     else if (s.a) { delete infoZoek[k]; boekInfo(s.t, s.a); }
-    sugSluit(); invVast = null; clearTimeout(invZoekKlok);
+    sugSluit(); invVast = null; clearTimeout(invZoekKlok); clearTimeout(bedoelKlok); $("invBedoel").hidden = true; bedoelVoor = "";
     invTeken();
     $("invTitel").blur();
     zoekKaften(s.t).then(function (a) {
@@ -4531,7 +4645,10 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   document.addEventListener("pointerdown", function (e) { if (!$("invSug").hidden && !e.target.closest(".inv-zoek")) sugSluit(); });
   $("invTitel").addEventListener("keydown", function (e) { if (e.key === "Escape") sugSluit(); });
 
+  var bedoelKlok = 0;
   $("invTitel").addEventListener("input", function () {
+    clearTimeout(bedoelKlok); $("invBedoel").hidden = true;
+    bedoelKlok = setTimeout(bedoelToon, 900);
     invVast = null;
     invTeken();
     clearTimeout(sugKlok);
@@ -4572,6 +4689,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     invStap(1); $("invVrgn").hidden = true; $("invTips").hidden = true;
     invSter = 0; invSterTeken(); invFotoData = {};
     $("invTitel").value = ""; invRij = ""; invVragenSleutel = "x"; invVast = null; invLaden = "";
+    $("invBedoel").hidden = true; bedoelVoor = "";
     Array.prototype.forEach.call($("invVragen").querySelectorAll("textarea"), function (x) { x.value = ""; });
     Array.prototype.forEach.call($("invRijen").children, function (x) { x.setAttribute("aria-checked", "false"); });
     invTeken();
@@ -4594,11 +4712,12 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     invKlok = setTimeout(invOpnieuw, 12000);
   });
   $("invNog").addEventListener("click", function () { invOpnieuw(); $("invTitel").focus(); });
-  $("invVerder").addEventListener("click", function () { if (!this.disabled) invStap(2); });
+  $("invVerder").addEventListener("click", function () { if (!this.disabled && titelNakijken()) invStap(2); });
   /* Leerkracht: geen vragen, meteen op de plank met de gekozen kaft */
   $("invPlank").addEventListener("click", function () {
+    if (this.disabled || !titelNakijken()) return;
     var titel = $("invTitel").value.trim(), k = sleutelVan(titel);
-    if (this.disabled || !titel || !invRij) return;
+    if (!titel || !invRij) return;
     var keuze = invKeuze[k] !== undefined ? invKeuze[k] : (state.kaften[k] !== undefined ? state.kaften[k] : invFoto[k]);
     if (keuze === "foto" && invFotoData[k]) bewaarKaftFoto(titel, invFotoData[k]);
     duimErbij(invRij, titel, 0, keuze);
@@ -5044,7 +5163,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
       var ja = b.dataset.paneel === id; b.setAttribute("aria-selected", String(ja)); $(b.dataset.paneel).hidden = !ja;
     });
-    if (id === "pOverig") toonOpschonen();
+    if (id === "pOverig") { toonOpschonen(); toonGemeld(); }
     try { localStorage.setItem("bookflix.instelpaneel", id); } catch (e) {}
   }
   Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
@@ -5052,7 +5171,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   });
   function instelOpen(paneel) {
     $("belMeld").hidden = true;
-    toonOpslag();
+    toonOpslag(); toonGemeld();
     var p = paneel; if (!p) { try { p = localStorage.getItem("bookflix.instelpaneel"); } catch (e) {} }
     instelPaneel($(p || "") ? p : "pKlas");
     var d = $("instellen");
