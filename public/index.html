@@ -2398,7 +2398,6 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   /* Echte kaften opzoeken bij Google Boeken, met Open Library als reserve.
      Alleen de titel gaat naar de zoekdienst. Per titel wordt één keer gezocht. */
   var kaftZoek = {};
-  function lijkt(a, b) { a = sleutelVan(a || ""); b = sleutelVan(b || ""); return a && b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
   /* ---------- Boeken herkennen ----------
      We zoeken op meerdere manieren (Nederlands, alle talen, alleen in de titel, Open Library) en zetten de
      resultaten op volgorde: hoe beter titel of schrijver past, hoe hoger. Kinderboeken staan niet altijd
@@ -2827,8 +2826,6 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     zoekCache[q].catch(function () { delete zoekCache[q]; });
     return zoekCache[q];
   }
-  var kaftZoek = {};
-  function lijkt(a, b) { a = sleutelVan(a || ""); b = sleutelVan(b || ""); return a && b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
   function zoekKaften(titel) {
     var k = sleutelVan(titel);
     if (!k) return Promise.resolve([]);
@@ -3581,8 +3578,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     }
     nieuw = -1;
 
-    var volg = -1;
-    ms.forEach(function (m, i) { if (volg < 0 && t < m) volg = i; });
+    var volgNr = -1;
+    ms.forEach(function (m, i) { if (volgNr < 0 && t < m) volgNr = i; });
     /* Voortgangsbalk over het huidige blok van vier afleveringen */
     var vb0 = blok ? state.doel : 0, vb1 = ms[3], deelVg = Math.max(0, Math.min(1, (t - vb0) / Math.max(1, vb1 - vb0)));
     $("vgVol").style.width = (deelVg * 100) + "%"; $("vgStip").style.left = (deelVg * 100) + "%";
@@ -3590,10 +3587,10 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     if (vorigeVg >= 0 && t > vorigeVg) { var vbk = $("vgBalk"); vbk.classList.remove("plus"); void vbk.offsetWidth; vbk.classList.add("plus"); }
     vorigeVg = t;
     var bv = $("bordVolgende"); bv.textContent = "";
-    if (slot || volg < 0) bv.textContent = slot || "Alle afleveringen zijn vrijgespeeld.";
+    if (slot || volgNr < 0) bv.textContent = slot || "Alle afleveringen zijn vrijgespeeld.";
     else {
-      bv.appendChild(el("span", "bv-label", (blok ? "Volgende bonus" : "Volgende beloning") + " \u00b7 nog " + duimen(ms[volg] - t)));
-      bv.appendChild(el("span", "bv-naam", bel[volg].trim() || "Nog te kiezen"));
+      bv.appendChild(el("span", "bv-label", (blok ? "Volgende bonus" : "Volgende beloning") + " \u00b7 nog " + duimen(ms[volgNr] - t)));
+      bv.appendChild(el("span", "bv-naam", bel[volgNr].trim() || "Nog te kiezen"));
     }
     var allesKlaar = t >= ms[3];
     $("afleveringen").classList.toggle("alles-klaar", allesKlaar);
@@ -3605,7 +3602,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     aflEls.forEach(function (a, i) {
       var open = t >= ms[i], naam = bel[i].trim();
       a.li.classList.toggle("vrij", open);
-      a.li.classList.toggle("volgende", i === volg);
+      a.li.classList.toggle("volgende", i === volgNr);
       a.nr.textContent = ms[i];
       a.kopT.textContent = (blok ? "Bonus " : "Aflevering ") + (blok * 4 + i + 1);
       a.stand.textContent = open ? "\u2713" : "Nog " + duimen(ms[i] - t);
@@ -4923,11 +4920,11 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       /* Past het niet? Zoek dezelfde maat als altijd (stapjes van 0,025, niet kleiner dan 0,5),
          maar door te halveren: hooguit 5 keer meten in plaats van 20 */
       if (teHoog()) {
-        var laag = 1, hoog = 20; /* stapnummer: maat = 1 - 0,025 x stap */
-        while (laag < hoog) {
-          var mid = (laag + hoog) >> 1;
+        var laag = 1, hoogSt = 20; /* stapnummer: maat = 1 - 0,025 x stap */
+        while (laag < hoogSt) {
+          var mid = (laag + hoogSt) >> 1;
           st.setProperty("--krimp", (1 - 0.025 * mid).toFixed(3));
-          if (teHoog()) laag = mid + 1; else hoog = mid;
+          if (teHoog()) laag = mid + 1; else hoogSt = mid;
         }
         k = 1 - 0.025 * laag; st.setProperty("--krimp", k.toFixed(3));
       }
