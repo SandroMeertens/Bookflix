@@ -597,7 +597,7 @@ input[type=checkbox]{width:1.15em; height:1.15em; flex:none; accent-color:var(--
 .instel-rij{display:grid; grid-template-columns:minmax(0,10em) minmax(0,1fr); align-items:center; gap:.3em .8em}
 .instel-rij input[type=number]{max-width:7em}
 .gpu-meld{position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:25; width:min(52rem, calc(100% - 2rem)); display:grid; gap:.6em; padding:1.2em 1.4em; border-radius:18px; background:#26262b; border:1px solid rgb(255 255 255 / .14); box-shadow:0 12px 40px rgb(0 0 0 / .5); font-size:clamp(1rem, 1.25vw, 1.35rem); line-height:1.45}
-.gpu-meld[hidden]{display:none}
+.gpu-meld[hidden], .niet-bord .gpu-meld{display:none}
 .gpu-meld b{font-size:1.1em}
 .gpu-meld .knop{font-size:1em}
 .gpu-meld p{margin:0}
@@ -5255,6 +5255,8 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
 
   function kies(welke) {
     var pastScherm = welke === "lijst";
+    /* De videokaart-melding alleen op het scorebord, zodat hij nooit over een knop ligt */
+    document.documentElement.classList.toggle("niet-bord", welke !== "bord");
     document.documentElement.classList.toggle("vast", welke === "bord" || welke === "start" || pastScherm);
     $("wrap").classList.toggle("past", pastScherm);
     if (welke === "bord" || welke === "start" || pastScherm) window.scrollTo(0, 0);
