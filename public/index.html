@@ -1047,6 +1047,16 @@ button.gala-nom:hover .kaft{box-shadow:0 0 0 .35cqh #F4C542, 0 1.4cqh 3cqh -1cqh
 .antw-kop b{font-weight:800; font-size:1.15em}
 .antw-kop span{color:var(--muted); font-weight:600; font-size:.9em}
 .antw-qa{display:grid; gap:.45em}
+.antw-qa dd.zwak{color:var(--warn)}
+.antw-oordeel{grid-column:2; justify-self:start; font-size:.8em; font-weight:800; letter-spacing:.02em; padding:.2em .7em; border-radius:99px; background:rgb(255 255 255 / .08)}
+.antw-oordeel.goed{color:var(--ok)}
+.antw-oordeel.kijk{color:var(--warn)}
+.antw-slim{display:flex; flex-wrap:wrap; gap:.6em 1em; align-items:center; padding:.9em 1.1em; border-radius:10px; background:var(--surface)}
+.antw-slim p{margin:0; flex:1 1 18em}
+.antw-slim[hidden]{display:none}
+.inv-rijhint{margin:.5em 0 0; font-weight:700; font-size:.92em; color:var(--muted)}
+.inv-rijhint button{font:inherit}
+.inv-rijhint[hidden]{display:none}
 .antw-qa dt{color:var(--muted); font-weight:700; font-size:.9em}
 .antw-qa dd{margin:0 0 .2em; font-weight:600; white-space:pre-wrap; overflow-wrap:anywhere}
 .antw-knoppen{display:flex; flex-wrap:wrap; align-items:center; gap:.5em 1em}
@@ -1338,6 +1348,7 @@ body:not(.lid) .alleen-lid{display:none!important}
         <p class="inv-bedoel" id="invBedoel" role="status" hidden></p>
         <p class="inv-label" id="invRijKop"><span class="inv-nr">2</span>Wat voor boek is het?</p>
         <div class="inv-rijen" id="invRijen" role="radiogroup" aria-labelledby="invRijKop"></div>
+        <p class="inv-rijhint" id="invRijHint" role="status" hidden></p>
         <button class="knop wit groot alleen-lid" id="invVerder" type="button" disabled>Naar de vragen</button>
         <button class="knop wit groot alleen-juf" id="invPlank" type="button" disabled>Zet op de plank</button>
       </div>
@@ -1388,6 +1399,10 @@ body:not(.lid) .alleen-lid{display:none!important}
       <p class="uitleg">Wat leerlingen op de iPad antwoordden. De duim staat al op de plank. Klopt het niet, haal de duim dan weg. Dit scherm laat antwoorden zien: zet het niet voor de klas op het digibord.</p>
     </div>
     <label class="vink" for="antwAlles"><input type="checkbox" id="antwAlles"> <span>Ook nagekeken antwoorden tonen</span></label>
+    <div class="antw-slim" id="antwSlim" hidden>
+      <p id="antwSlimTekst"></p>
+      <button class="knop" id="antwSlimKnop" type="button">Goedkeuren</button>
+    </div>
     <p class="uitleg" id="antwLeeg">Nog geen antwoorden om na te kijken.</p>
     <ul class="antw-lijst" id="antwLijst"></ul>
   </main>
@@ -1521,6 +1536,7 @@ body:not(.lid) .alleen-lid{display:none!important}
   <h2 id="instelKop">Instellen</h2>
   <p class="opslag-meld alleen-juf" id="opslagMeld" role="status" hidden></p>
   <p class="opslag-meld alleen-juf" id="gemeldMeld" role="status" hidden></p>
+  <p class="opslag-meld alleen-juf" id="opvalMeld" role="status" hidden></p>
   <div class="instel-tabs" role="tablist" aria-label="Onderdelen">
     <button type="button" role="tab" data-paneel="pKlas" aria-selected="true">Klas</button>
     <button type="button" role="tab" data-paneel="pSeizoen" aria-selected="false">Seizoen</button>
@@ -1623,6 +1639,12 @@ body:not(.lid) .alleen-lid{display:none!important}
         <button class="knop" id="boekSleutelKnop" type="button">Opslaan en testen</button>
       </div>
       <p class="uitleg" id="boekSleutelMeld" role="status"></p>
+    </section>
+    <section class="instel alleen-juf" id="opvalBlok">
+      <h3>Opvallende invoer</h3>
+      <p class="uitleg">Bookflix let op twee dingen: hetzelfde boek twee keer op één dag, en veel duimen kort na elkaar vanaf één iPad. Vaak is er niets aan de hand; kijk het even na.</p>
+      <ul class="gemeld" id="opvalLijst"></ul>
+      <p class="uitleg" id="opvalLeeg">Niets opvallends in de afgelopen twee weken.</p>
     </section>
     <section class="instel alleen-juf" id="gemeldBlok">
       <h3>Gemelde vragen</h3>
@@ -1917,6 +1939,9 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
         if (t) {
           var e = { t: t, d: typeof b.d === "string" && DAG.test(b.d) ? b.d : "", g: /^[sflwta]$/.test(b.g) ? b.g : "a" };
           if (b.r >= 1 && b.r <= 5 && Math.floor(b.r) === b.r) e.r = b.r;
+          /* Welk apparaat (korte willekeurige code) en hoe laat (minuten na middernacht): voor "Opvallende invoer" */
+          if (typeof b.w === "string" && /^[a-z0-9]{4}$/.test(b.w)) e.w = b.w;
+          if (b.u >= 0 && b.u < 1440 && Math.floor(b.u) === b.u) e.u = b.u;
           boeken.push(e);
         }
       });
@@ -3861,7 +3886,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       s.genres[g]++;
       if (t && kaft !== undefined) { if (kaft === null) {} else s.kaften[sleutelVan(t)] = kaft; }
       if (t) {
-        var e = { t: t, d: dagSleutel(new Date()), g: g };
+        var nu = new Date(), e = { t: t, d: dagSleutel(nu), g: g, w: apparaatCode(), u: nu.getHours() * 60 + nu.getMinutes() };
         if (sterren >= 1 && sterren <= 5) e.r = sterren;
         s.boeken.push(e); s.boeken = s.boeken.slice(-3000);
       }
@@ -4689,6 +4714,159 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     }, function () {}).then(function () { setTimeout(function () { leerBezig = false; leerBoeken(); }, 4000); });
   }
 
+
+  /* ---------- Slimmer: rij, nakijken en opvallende invoer ---------- */
+  /* Een korte, willekeurige code per apparaat (geen naam): zo ziet de leerkracht welke duimen van één iPad komen */
+  function apparaatCode() {
+    var c = "";
+    try { c = localStorage.getItem("bookflix.apparaat") || ""; } catch (e) {}
+    if (!/^[a-z0-9]{4}$/.test(c)) {
+      c = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+      try { localStorage.setItem("bookflix.apparaat", c); } catch (e) {}
+    }
+    return c;
+  }
+  function invRijZet(g) {
+    invRij = g;
+    Array.prototype.forEach.call($("invRijen").children, function (x) { x.setAttribute("aria-checked", String(x.dataset.g === invRij)); });
+    invTeken();
+  }
+  /* In welke rij zet de klas dit boek meestal? */
+  function klasRij(titel) {
+    var n = vergelijkNaam(titel), tel = {}, best = "";
+    if (!n) return "";
+    state.boeken.forEach(function (b) { if (vergelijkNaam(b.t) === n) tel[b.g] = (tel[b.g] || 0) + 1; });
+    Object.keys(tel).forEach(function (g) { if (!best || tel[g] > tel[best]) best = g; });
+    return best;
+  }
+  function bekendeRij(titel) {
+    var r = klasRij(titel);
+    if (r) return r;
+    var n = vergelijkNaam(titel), x = alleBoeken().filter(function (y) { return vergelijkNaam(y.t) === n; })[0];
+    return x && x.g ? x.g : "";
+  }
+  /* Getypte titel die Bookflix kent: de rij staat meteen goed (als het kind nog niets koos) */
+  var rijAutomatisch = false;
+  function rijRaden() {
+    var titel = $("invTitel").value.trim(), g = titel ? bekendeRij(titel) : "";
+    if (g && (!invRij || rijAutomatisch)) { rijAutomatisch = true; invRijZet(g); }
+    rijHint();
+  }
+  /* Kiest een kind een andere rij dan de klas, dan een vriendelijk seintje */
+  function rijHint() {
+    var p = $("invRijHint"), titel = $("invTitel").value.trim(), g = titel ? klasRij(titel) : "";
+    p.textContent = "";
+    if (!g || !invRij || g === invRij) { p.hidden = true; return; }
+    p.appendChild(document.createTextNode("Dit boek staat bij jullie klas meestal bij \u201c" + rijNaam(g) + "\u201d. "));
+    var b = el("button", "tekstknop", "Zet het daar ook"); b.type = "button";
+    b.addEventListener("click", function () { invVast = null; invRijZet(g); p.hidden = true; });
+    p.appendChild(b);
+    p.hidden = false;
+  }
+  var rijKlok = 0;
+  $("invTitel").addEventListener("input", function () {
+    clearTimeout(rijKlok);
+    rijKlok = setTimeout(rijRaden, 700);
+  });
+
+  /* Slim nakijken: welke antwoorden zien er goed uit, welke zijn leeg of te kort? */
+  var LEEG_ANTW = /^(ja|nee|nou|ok[e]?|weet (ik )?niet|geen idee|idk|niks|niets|nvt|n\.v\.t\.?|zo|gewoon|omdat|leuk|saai|goed|x+|\.+|-+|\?+)[.!?]*$/i;
+  function antwZwak(antw, vraag) {
+    var a = String(antw || "").trim(), w = a.split(/\s+/).filter(Boolean);
+    if (!a || w.length < 3 || LEEG_ANTW.test(a)) return true;
+    if (/(.)\1{4,}/.test(a) || !/[aeiouy]/i.test(a)) return true;
+    /* De vraag overgeschreven? */
+    var vw = normaal(vraag).split(" "), aw = normaal(a).split(" ");
+    var zelfde = aw.filter(function (x) { return x.length > 3 && vw.indexOf(x) >= 0; }).length;
+    return aw.length <= vw.length + 2 && zelfde >= Math.max(3, aw.length * 0.7);
+  }
+  function antwOordeel(x) {
+    var a = x.a || [], v = x.v || [], zwak = [];
+    for (var i = 0; i < Math.max(v.length, 1); i++) if (antwZwak(a[i], v[i])) zwak.push(i);
+    var drie = a.map(function (y) { return normaal(y); });
+    if (drie.length === 3 && drie[0] && drie[0] === drie[1] && drie[1] === drie[2]) zwak = [0, 1, 2];
+    return { zwak: zwak, goed: !zwak.length };
+  }
+  $("antwSlimKnop").addEventListener("click", function () {
+    var knop = this, goede = antwoorden.filter(function (x) { return !x.ok && antwOordeel(x).goed; });
+    if (!goede.length || !ANTW) return;
+    knop.disabled = true;
+    Promise.all(goede.map(function (x) { return ANTW.zet(x.id, { ok: true }).catch(function (e) { console.warn(e); }); }))
+      .then(function () { knop.disabled = false; meld("ok", goede.length + (goede.length === 1 ? " antwoord" : " antwoorden") + " goedgekeurd."); });
+  });
+
+  /* Opvallende invoer: zelfde boek twee keer op één dag, of veel duimen snel na elkaar vanaf één iPad */
+  function opvalWeg() { try { return JSON.parse(localStorage.getItem("bookflix.opval") || "{}"); } catch (e) { return {}; } }
+  function opvallend() {
+    var grens = dagSleutel(new Date(Date.now() - 14 * 864e5)), uit = [], weg = opvalWeg(), per = {};
+    state.boeken.forEach(function (b, i) { if (b.d && b.d >= grens) (per[b.d] = per[b.d] || []).push({ b: b, i: i }); });
+    Object.keys(per).sort().reverse().forEach(function (d) {
+      var dag = per[d], gezien = {};
+      dag.forEach(function (x) {
+        /* Twee kinderen kunnen best hetzelfde boek uitlezen: alleen opvallend als het van dezelfde iPad komt
+           (of als niet bekend is van welke iPad, bij oudere duimen) */
+        var k = vergelijkNaam(x.b.t) + "|" + (x.b.w || "?");
+        if (gezien[k] || (!x.b.w && Object.keys(gezien).some(function (z) { return z.indexOf(vergelijkNaam(x.b.t) + "|") === 0; }))) {
+          var sig = "dubbel|" + d + "|" + k;
+          if (!weg[sig] && !uit.some(function (y) { return y.sig === sig; }))
+            uit.push({ sig: sig, d: d, tekst: "\u201c" + x.b.t + "\u201d staat twee keer op " + d.split("-").reverse().join("-") + (x.b.w ? ", vanaf dezelfde iPad (code " + x.b.w.toUpperCase() + ")." : "."), weghalen: x.i });
+        }
+        gezien[k] = 1;
+      });
+      /* Per apparaat: 4 of meer duimen binnen 10 minuten */
+      var app = {};
+      dag.forEach(function (x) { if (x.b.w && x.b.u !== undefined) (app[x.b.w] = app[x.b.w] || []).push(x); });
+      Object.keys(app).forEach(function (w) {
+        var r = app[w].sort(function (p, q) { return p.b.u - q.b.u; });
+        for (var j = 0; j + 3 < r.length; j++) {
+          if (r[j + 3].b.u - r[j].b.u <= 10) {
+            var sig = "snel|" + d + "|" + w;
+            if (!weg[sig]) uit.push({ sig: sig, d: d, tekst: "Vanaf \u00e9\u00e9n iPad (code " + w.toUpperCase() + ") kwamen op " + d.split("-").reverse().join("-") + " " + (r.length === 4 ? "4 duimen binnen 10 minuten: " : r.length + " duimen, waarvan 4 binnen 10 minuten: ") + r.map(function (y) { return y.b.t; }).slice(0, 6).join(", ") + "." });
+            break;
+          }
+        }
+      });
+    });
+    return uit;
+  }
+  function toonOpvallend() {
+    var lijst = opvallend(), ul = $("opvalLijst");
+    ul.textContent = "";
+    $("opvalLeeg").hidden = lijst.length > 0;
+    lijst.slice(0, 20).forEach(function (x) {
+      var li = el("li");
+      li.appendChild(el("p", "vr", x.tekst));
+      var rij = el("div", "opnieuw");
+      if (x.weghalen !== undefined) {
+        var weg = el("button", "knop", "Dubbele duim weghalen"); weg.type = "button";
+        weg.addEventListener("click", function () {
+          var b = state.boeken[x.weghalen];
+          if (!b) return;
+          wijzig(function (s) {
+            var i = s.boeken.length - 1;
+            for (; i >= 0; i--) { var y = s.boeken[i]; if (y.t === b.t && y.d === b.d && y.g === b.g && y.w === b.w && y.u === b.u) break; }
+            if (i < 0) return;
+            if (s.genres[s.boeken[i].g] > 0) s.genres[s.boeken[i].g]--;
+            s.boeken.splice(i, 1);
+          }, false);
+          setTimeout(toonOpvallend, 300);
+        });
+        rij.appendChild(weg);
+      }
+      var ok = el("button", "tekstknop", "Klopt zo"); ok.type = "button";
+      ok.addEventListener("click", function () {
+        var w = opvalWeg(); w[x.sig] = 1;
+        try { localStorage.setItem("bookflix.opval", JSON.stringify(w)); } catch (e) {}
+        toonOpvallend();
+      });
+      rij.appendChild(ok);
+      li.appendChild(rij);
+      ul.appendChild(li);
+    });
+    $("opvalMeld").hidden = !lijst.length || !isJuf();
+    $("opvalMeld").textContent = lijst.length ? "Er is iets opvallends ingevoerd. Kijk bij Overig \u2192 Opvallende invoer." : "";
+  }
+
   /* ---------- Foto van de kaft ----------
      Wordt een boek niet gevonden, dan maakt de leerling of leerkracht een foto. Die wordt klein gemaakt
      (320 x 480) en bij de klas bewaard, zodat elk apparaat dezelfde kaft laat zien. */
@@ -4819,9 +4997,9 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.dataset.g = g.id;
     b.addEventListener("click", function () {
       if (invRij !== g.id) invVast = null;
-      invRij = g.id;
-      Array.prototype.forEach.call($("invRijen").children, function (x) { x.setAttribute("aria-checked", String(x.dataset.g === invRij)); });
-      invTeken();
+      rijAutomatisch = false;
+      invRijZet(g.id);
+      rijHint();
     });
     $("invRijen").appendChild(b);
   });
@@ -4961,7 +5139,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     invStap(1); $("invVrgn").hidden = true; $("invTips").hidden = true;
     invSter = 0; invSterTeken(); invFotoData = {};
     $("invTitel").value = ""; invRij = ""; invVragenSleutel = "x"; invVast = null; invLaden = "";
-    $("invBedoel").hidden = true; bedoelVoor = "";
+    $("invBedoel").hidden = true; bedoelVoor = ""; $("invRijHint").hidden = true; rijAutomatisch = false;
     Array.prototype.forEach.call($("invVragen").querySelectorAll("textarea"), function (x) { x.value = ""; });
     Array.prototype.forEach.call($("invRijen").children, function (x) { x.setAttribute("aria-checked", "false"); });
     invTeken();
@@ -5103,8 +5281,17 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     var open = antwoorden.filter(function (x) { return !x.ok; });
     $("antwTel").hidden = !open.length; $("antwTel").textContent = open.length;
     $("menuTel").hidden = !open.length; $("menuTel").textContent = open.length;
-    var rij = antwoorden.slice().sort(function (a, b) { return (a.ok ? 1 : 0) - (b.ok ? 1 : 0) || (b.ts || 0) - (a.ts || 0); })
-      .filter(function (x) { return alles || !x.ok; }).slice(0, 80);
+    /* Slim nakijken: open antwoorden die er goed uitzien eerst, zodat ze in één keer goed te keuren zijn */
+    var oordeel = {};
+    antwoorden.forEach(function (x) { oordeel[x.id] = antwOordeel(x); });
+    var goede = open.filter(function (x) { return oordeel[x.id].goed; }).length;
+    $("antwSlim").hidden = !goede;
+    $("antwSlimTekst").textContent = goede + (goede === 1 ? " antwoord ziet" : " antwoorden zien") + " er goed uit: drie hele antwoorden in eigen woorden." +
+      (open.length > goede ? " " + (open.length - goede) + " andere " + (open.length - goede === 1 ? "is" : "zijn") + " kort of leeg; die staan onderaan." : "");
+    $("antwSlimKnop").textContent = goede === 1 ? "Keur dit antwoord goed" : "Keur deze " + goede + " goed";
+    var rij = antwoorden.slice().sort(function (a, b) {
+      return (a.ok ? 1 : 0) - (b.ok ? 1 : 0) || (oordeel[a.id].goed ? 0 : 1) - (oordeel[b.id].goed ? 0 : 1) || (b.ts || 0) - (a.ts || 0);
+    }).filter(function (x) { return alles || !x.ok; }).slice(0, 80);
     lijst.textContent = "";
     $("antwLeeg").hidden = rij.length > 0;
     rij.forEach(function (x) {
@@ -5114,8 +5301,10 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
       kop.appendChild(el("b", null, x.t || "?"));
       kop.appendChild(el("span", null, rijNaam(x.g) + (x.d ? " \u00b7 " + x.d.split("-").reverse().join("-") : "")));
       li.appendChild(kop);
+      var o = oordeel[x.id];
+      if (!x.ok) li.appendChild(el("span", "antw-oordeel " + (o.goed ? "goed" : "kijk"), o.goed ? "Ziet er goed uit" : o.zwak.length === 1 ? "1 antwoord is kort of leeg" : o.zwak.length + " antwoorden zijn kort of leeg"));
       var dl = el("dl", "antw-qa");
-      (x.v || []).forEach(function (v, i) { dl.appendChild(el("dt", null, v)); dl.appendChild(el("dd", null, (x.a && x.a[i]) || "\u2014")); });
+      (x.v || []).forEach(function (v, i) { dl.appendChild(el("dt", null, v)); dl.appendChild(el("dd", !x.ok && o.zwak.indexOf(i) >= 0 ? "zwak" : null, (x.a && x.a[i]) || "\u2014")); });
       li.appendChild(dl);
       var kn = el("div", "antw-knoppen");
       var goed = el("button", "knop", x.ok ? "Toch weer openzetten" : "Goed gelezen");
@@ -5438,7 +5627,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
     Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
       var ja = b.dataset.paneel === id; b.setAttribute("aria-selected", String(ja)); $(b.dataset.paneel).hidden = !ja;
     });
-    if (id === "pOverig") { toonOpschonen(); toonGemeld(); toonSleutel(); }
+    if (id === "pOverig") { toonOpschonen(); toonGemeld(); toonSleutel(); toonOpvallend(); }
     try { localStorage.setItem("bookflix.instelpaneel", id); } catch (e) {}
   }
   Array.prototype.forEach.call(document.querySelectorAll(".instel-tabs button"), function (b) {
@@ -5446,7 +5635,7 @@ if (/[?&]meet(=|&|$)/.test(location.search)) { var meetJs = document.createEleme
   });
   function instelOpen(paneel) {
     $("belMeld").hidden = true;
-    toonOpslag(); toonGemeld();
+    toonOpslag(); toonGemeld(); toonOpvallend();
     var p = paneel; if (!p) { try { p = localStorage.getItem("bookflix.instelpaneel"); } catch (e) {} }
     instelPaneel($(p || "") ? p : "pKlas");
     var d = $("instellen");
